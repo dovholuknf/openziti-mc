@@ -57,7 +57,7 @@ a zrok share.
 ## The worked example: Minecraft in Java
 
 Minecraft Java Edition already runs on Netty, and `ziti-sdk-jvm` has a Netty transport. OpenZiti MC swaps Minecraft's
-socket for an OpenZiti channel with two Mixins, and a third skips DNS for OpenZiti names ([BLOG.md](../BLOG.md)
+socket for an OpenZiti channel with two Mixins, and a third skips DNS for OpenZiti names ([BLOG.md](BLOG.md)
 covers how). That part is the same in both
 of the mod's modes. In OpenZiti mode the identity file and service come from your own network. In `zrok2` mode they
 come from zrok:
@@ -156,7 +156,7 @@ traffic beyond what the zrok and OpenZiti docs state.]**
 
 ## Try it
 
-For Minecraft, see [ZROK2.md](../ZROK2.md). For your own app: run `zrok2 enable`, create a private share with
+For Minecraft, see [ZROK2.md](ZROK2.md). For your own app: run `zrok2 enable`, create a private share with
 `zrok2 create share`, point your OpenZiti SDK at `~/.zrok2/identities/environment.json`, and bind the share token.
 On the other side, create an access with `POST /access` and dial the token. The CLI has no command that only
 creates an access: `zrok2 access private` makes one but also runs its local proxy. **[live: walk through this with

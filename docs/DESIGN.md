@@ -2,7 +2,7 @@
 
 How the mod carries Minecraft (Java Edition) over [OpenZiti](https://openziti.io). Written for contributors. For a
 narrative version, see [BLOG.md](BLOG.md); for zrok's control plane, see
-[docs/blog-zrok2-control-plane.md](docs/blog-zrok2-control-plane.md).
+[docs/blog-zrok2-control-plane.md](blog-zrok2-control-plane.md).
 
 ## Goals
 

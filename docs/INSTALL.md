@@ -51,7 +51,7 @@ The install script does the downloading for you. It asks for your Minecraft vers
 Releases and Modrinth, shows the list, and downloads them into `%APPDATA%\.minecraft\mods` after you confirm. It
 removes older OpenZiti MC jars from that folder once the new one is in place. It then offers to copy an OpenZiti
 identity `.json` into place; you can skip that, because the game lets you choose the file later. You can
-[read the script](scripts/install-mods.ps1) first.
+[read the script](../scripts/install-mods.ps1) first.
 
 Run this in PowerShell after Step 1:
 

@@ -29,10 +29,10 @@ rental. Friends add your world by a name, and while it is hosted, the mod closes
 Minecraft still checks each player's Microsoft account, so offline accounts cannot join.
 
 Guides: [website](https://dovholuknf.github.io/openziti-mc/),
-[install and join](https://github.com/dovholuknf/openziti-mc/blob/main/INSTALL.md),
-[zrok](https://github.com/dovholuknf/openziti-mc/blob/main/ZROK2.md),
-[OpenZiti network setup](https://github.com/dovholuknf/openziti-mc/blob/main/SETUP.md),
-[troubleshooting](https://github.com/dovholuknf/openziti-mc/blob/main/TROUBLESHOOTING.md).
+[install and join](https://github.com/dovholuknf/openziti-mc/blob/main/docs/INSTALL.md),
+[zrok](https://github.com/dovholuknf/openziti-mc/blob/main/docs/ZROK2.md),
+[OpenZiti network setup](https://github.com/dovholuknf/openziti-mc/blob/main/docs/SETUP.md),
+[troubleshooting](https://github.com/dovholuknf/openziti-mc/blob/main/docs/TROUBLESHOOTING.md).
 
 ## Requirements
 
@@ -52,7 +52,7 @@ Guides: [website](https://dovholuknf.github.io/openziti-mc/),
 
 Two Mixins hook Minecraft's Netty `Bootstrap` and `ServerBootstrap` and swap in the OpenZiti SDK's channel; a third
 skips DNS for OpenZiti names. The game's packets are untouched. The SDK picks the edge router with the lowest latency.
-Details in [DESIGN.md](https://github.com/dovholuknf/openziti-mc/blob/main/DESIGN.md).
+Details in [DESIGN.md](https://github.com/dovholuknf/openziti-mc/blob/main/docs/DESIGN.md).
 
 ## Credits
 

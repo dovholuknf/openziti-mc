@@ -22,7 +22,7 @@ the mod closes Minecraft's normal network port, so there is nothing for stranger
 | Host | **Open to LAN**, **Network: zrok**, a share name such as `my-world` | **Open to LAN**, **Network: OpenZiti**, an identity file and a service name |
 | Friends join with | **Add Server**, **Network: zrok**, the share name | **Add Server**, **Network: OpenZiti**, their identity file and the service name |
 | Who can join | zrok accounts you list by email, or any zrok account | identities your policies allow |
-| Guide | [ZROK2.md](ZROK2.md) | [SETUP.md](SETUP.md) and [HOSTING.md](HOSTING.md) |
+| Guide | [ZROK2.md](docs/ZROK2.md) | [SETUP.md](docs/SETUP.md) and [HOSTING.md](docs/HOSTING.md) |
 
 Both send game traffic the same way, through the OpenZiti Java SDK built into the mod. zrok only replaces the setup:
 the mod asks the `zrok2` API for an identity and permissions, so you run no network of your own and no extra program.
@@ -32,23 +32,23 @@ the mod asks the `zrok2` API for an identity and permissions, so you run no netw
 Everyone who plays needs the mod, and everyone uses the network the host picked.
 
 **Joining a friend's world?** Ask your friend which network they host on (zrok or OpenZiti) and for the name to
-type. Then follow [INSTALL.md](INSTALL.md): it installs [Fabric Loader](https://fabricmc.net/use/installer) and the
+type. Then follow [INSTALL.md](docs/INSTALL.md): it installs [Fabric Loader](https://fabricmc.net/use/installer) and the
 mods, and ends with joining. With zrok you also need your own zrok account, and you send the host that account's
 email address so they can let you in.
 
 **Hosting a world?** Install the same way, then:
 
-- [zrok](ZROK2.md#host-a-world) if you don't run OpenZiti yourself. Most players want this.
-- [SETUP.md](SETUP.md) and [HOSTING.md](HOSTING.md) if you run your own OpenZiti network.
+- [zrok](docs/ZROK2.md#host-a-world) if you don't run OpenZiti yourself. Most players want this.
+- [SETUP.md](docs/SETUP.md) and [HOSTING.md](docs/HOSTING.md) if you run your own OpenZiti network.
 
-On Windows, after installing Fabric Loader, one PowerShell line downloads the mods (see [INSTALL.md](INSTALL.md) for
+On Windows, after installing Fabric Loader, one PowerShell line downloads the mods (see [INSTALL.md](docs/INSTALL.md) for
 what it does first):
 
 ```powershell
 iwr https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/scripts/install-mods.ps1 | iex
 ```
 
-Something not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md). Questions: [FAQ.md](FAQ.md).
+Something not working? See [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). Questions: [FAQ.md](docs/FAQ.md).
 
 ## Supported Minecraft versions
 
@@ -62,15 +62,15 @@ joining included. Pick the jar whose band holds your Minecraft version.
 | `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` | 1.20.5, 1.20.6, 1.21, 1.21.1 through 1.21.11 | 21 |
 
 The Minecraft Launcher brings the right Java. Releases up to 0.4.1 had one jar per Minecraft version. Minecraft 26.1
-and later are in progress; see [TODO.md](TODO.md). NeoForge and Forge are not supported.
+and later are in progress; see [TODO.md](docs/TODO.md). NeoForge and Forge are not supported.
 
 ## More
 
-- [DEVELOPING.md](DEVELOPING.md): build from source, run a dev client and server, repo layout, releases.
-- [DESIGN.md](DESIGN.md): how the mod hooks Minecraft's networking.
-- [BLOG.md](BLOG.md): a walkthrough for mod developers.
-- [GAMES.md](GAMES.md): the same idea for other games, in development.
-- [TODO.md](TODO.md): planned work.
+- [DEVELOPING.md](docs/DEVELOPING.md): build from source, run a dev client and server, repo layout, releases.
+- [DESIGN.md](docs/DESIGN.md): how the mod hooks Minecraft's networking.
+- [BLOG.md](docs/BLOG.md): a walkthrough for mod developers.
+- [GAMES.md](docs/GAMES.md): the same idea for other games, in development.
+- [TODO.md](docs/TODO.md): planned work.
 
 ## License
 

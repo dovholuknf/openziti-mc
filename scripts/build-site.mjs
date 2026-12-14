@@ -2,8 +2,9 @@
 //
 // Usage: node scripts/build-site.mjs [--out _site] [--base-url https://owner.github.io/repo/] [--repo owner/repo]
 //
-// Called by scripts/build-site.sh, which installs the one dependency (marked) first. The markdown files in the repo
-// root are the source of every doc page; site/ holds the page template, the landing page, styles, script, and images.
+// Called by scripts/build-site.sh, which installs the one dependency (marked) first. README.md and the markdown
+// files in docs/ are the source of every doc page; site/ holds the page template, the landing page, styles, script,
+// and images.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -42,17 +43,17 @@ const repoUrl = `https://github.com/${opts.repo}`;
 
 // Every markdown file that becomes a page. Links to any other repo file go to GitHub.
 const pages = [
-  { src: "INSTALL.md", out: "install.html", nav: "Install" },
-  { src: "ZROK2.md", out: "zrok2.html", nav: "zrok" },
-  { src: "HOSTING.md", out: "hosting.html", nav: "Host" },
-  { src: "SETUP.md", out: "setup.html" },
-  { src: "TROUBLESHOOTING.md", out: "troubleshooting.html", nav: "Help" },
-  { src: "FAQ.md", out: "faq.html", nav: "FAQ" },
-  { src: "GAMES.md", out: "games.html", nav: "Other games" },
-  { src: "DEVELOPING.md", out: "developing.html" },
-  { src: "DESIGN.md", out: "design.html" },
-  { src: "TODO.md", out: "roadmap.html" },
-  { src: "BLOG.md", out: "blog.html" },
+  { src: "docs/INSTALL.md", out: "install.html", nav: "Install" },
+  { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
+  { src: "docs/HOSTING.md", out: "hosting.html", nav: "Host" },
+  { src: "docs/SETUP.md", out: "setup.html" },
+  { src: "docs/TROUBLESHOOTING.md", out: "troubleshooting.html", nav: "Help" },
+  { src: "docs/FAQ.md", out: "faq.html", nav: "FAQ" },
+  { src: "docs/GAMES.md", out: "games.html", nav: "Other games" },
+  { src: "docs/DEVELOPING.md", out: "developing.html" },
+  { src: "docs/DESIGN.md", out: "design.html" },
+  { src: "docs/TODO.md", out: "roadmap.html" },
+  { src: "docs/BLOG.md", out: "blog.html" },
 ];
 const pageBySrc = new Map(pages.map((p) => [p.src, p]));
 pageBySrc.set("README.md", { src: "README.md", out: "index.html" });
@@ -170,10 +171,10 @@ function modVersion() {
   return m ? m[1].trim() : "";
 }
 
-// The games table in GAMES.md drives the landing page's game cards.
+// The games table in docs/GAMES.md drives the landing page's game cards.
 function games() {
   const rows = [];
-  const lines = read("GAMES.md").split("\n").filter((l) => l.startsWith("|"));
+  const lines = read("docs/GAMES.md").split("\n").filter((l) => l.startsWith("|"));
   for (const line of lines.slice(2)) {
     const cells = line.split("|").slice(1, -1).map((c) => c.trim().replace(/`/g, ""));
     rows.push({ game: cells[0], how: cells[1], prefix: cells[3] || "" });

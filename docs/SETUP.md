@@ -17,7 +17,7 @@ No OpenZiti network and don't want one? Use [zrok](ZROK2.md); zrok does all of t
 
 ## The quick way
 
-[`setup-ziti.ps1`](setup-ziti.ps1) runs steps 1 to 4 below. It asks for the controller and admin password, then
+[`setup-ziti.ps1`](../setup-ziti.ps1) runs steps 1 to 4 below. It asks for the controller and admin password, then
 creates the `server-mc` and `client-mc` identities, the `openziti-mc` service, the policies, and the enrolled
 `server-mc.json` and `client-mc.json` files in the current folder.
 
