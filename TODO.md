@@ -1,64 +1,46 @@
-# OpenZiti MC -- TODO
+# OpenZiti MC: planned work
 
-Open work tracked outside of GitHub Issues. Items here are confirmed v0.4.0+
-candidates; the actual schedule depends on what shows up in real use.
+Work planned but not built, or built but not released yet. Nothing here works in a release today.
+
+## In progress
+
+- **Clearer zrok messages.** A join that zrok refuses (the host's list does not include you) should say so in plain
+  words instead of failing like any other connection. The **Share Name** on **Open to LAN** should start out filled
+  with 8 random characters. The hosting chat line should say who can join. On zrok.io, a **Get a zrok account**
+  button should open https://myzrok.io/. Docs to follow once it lands.
+- **Minecraft 26.1 to 26.4.** Two more jars for the 26.x versions. They compile; the docs list them once they pass the
+  compatibility harness.
 
 ## UX
 
-- **Service Dial/Bind permission surfacing.** On `ZitiContext.Status.Active`,
-  enumerate `ctx.getServices()` and log a line per service like
-  `service 'openziti-mc': Dial=true Bind=false`. In the Configure screen, add
-  a row for the configured `serviceName` with green / red icons for Dial and
-  Bind. Catches the most common permission-mismatch failure before the user
-  clicks Join. Refresh on screen-open, don't cache.
+- **Show Dial and Bind permissions.** Show whether the chosen identity can Dial or Bind the service on the Add Server
+  and Open to LAN screens, so a policy mismatch shows before you click Join.
+- **Log level in the settings screen.** TRACE to ERROR for the mod and the OpenZiti SDK. Today **Network debug**
+  switches only the SDK between INFO and DEBUG.
 
-- **Log-level dropdown in Configure.** Expose TRACE / DEBUG / INFO / WARN /
-  ERROR in the in-game settings screen. Apply via Log4j2 `Configurator.setLevel`
-  to the `org.openziti.minecraft` package and the `org.openziti.*` SDK loggers.
-  No restart needed. Default INFO. Today the only way to get DEBUG is to
-  recompile.
+## zrok
+
+- **Cut off a removed friend at once.** Removing an email from the list stops new accesses, but an access a friend
+  already holds lasts until their game exits or the share is deleted. zrok has no call to end someone else's access,
+  so today the host deletes and remakes the share ([ZROK2.md](ZROK2.md#who-can-join-and-taking-someone-off)). A
+  button that does that in one step would help.
 
 ## Reliability
 
-- **Force service-catalog refresh on dial.** When a client clicks Connect, ask
-  the SDK to refresh the catalog instead of waiting for its ~60s poll. Today,
-  if the client launched before the host's terminator existed, the cached
-  catalog is empty and MC's 30s connect timeout fires before the next SDK
-  poll, so the first dial after a fresh start fails even when policy and
-  routing are fine. Workaround: relaunch the client after the host is up.
-
-- **In-process JWT enrollment.** `FileIdentityProvider` currently expects an
-  already-enrolled `.json`. If the user provides a `.jwt`, enroll it in
-  process via the Ziti SDK, write the resulting `.json` to the same path, log
-  the new identity name, and continue. JWTs are single-use; rename the source
-  to `.jwt.consumed` after a successful enroll. Once this lands,
-  `install-mods.ps1` can accept either a `.jwt` or `.json` via
-  `-IdentityFile` without caring which -- it just copies the file across and
-  the mod handles the rest on first launch. Today the user has to run
-  `ziti edge enroll` manually before launching MC.
-
-## MC version coverage
-
-- **Re-enable mc-1.21.11.** v0.4.0 bumped Loom to 1.11.x and Gradle to 8.14,
-  which unblocked `mc-1.21.5` through `mc-1.21.10`. `mc-1.21.11` still trips
-  Loom's check that mods ship javadoc with an intermediary source namespace
-  -- fabric-api 0.141.4+1.21.11 doesn't. Retry when either Loom relaxes the
-  check or fabric-api ships a fixed source artifact for 1.21.11.
+- **Refresh the service list on dial.** On OpenZiti, a client that started before the host bound the service keeps
+  an empty service list until the SDK's next poll (about 60 seconds), longer than the mod's 30 second wait for the
+  service. Asking the SDK to refresh on dial would fix the first join. zrok already reloads after it makes an access.
+- **One identity hosting twice.** Find out what happens when the same identity hosts two worlds at once, and prevent
+  it or explain it.
 
 ## Polish
 
-- **Silence LAN broadcast on the host.** When `serverEnabled=true`, MC still
-  emits the `[MOTD]` multicast packet to `224.0.2.60:4445` every ~1.5s so
-  nearby clients see the world under "Scanning for games on your local
-  network". Harmless but noisy. A Mixin to skip the broadcast when running
-  Ziti-only would clean this up.
+- **Stop the LAN broadcast when hosting over OpenZiti or zrok.** Minecraft still announces the world on the local
+  network every 1.5 seconds. Harmless but noisy.
 
-## Done (for context)
+## Done
 
-See git history for v0.1.x -> v0.3.2. Highlights:
-- v0.3.2: 12 MC version targets, HOSTING.md, doc patches.
-- v0.3.1: jar names use `.mc` separator (GitHub Releases sanitize `+`).
-- v0.3.0: multi-version Fabric (1.20.1 / 1.21.1 / 1.21.4), drop Architectury.
-- v0.2.3: UI polish, INSTALL.md.
-- v0.2.0: in-game Cloth Config + ModMenu UI, GH Actions release workflow.
-- v0.1.0: initial Mixin-based dial + bind on MC 1.20.1.
+See the git history and [GitHub Releases](https://github.com/dovholuknf/openziti-mc/releases). In 0.5.0: the
+**Network** choice on **Open to LAN** and **Add Server**, `.jwt` enrollment in the game, one jar per band of
+Minecraft versions (1.20 to 1.21.11 in two jars), the patched SDK that picks the router by latency, F3 connection
+lines, **Reconnect**, and **Network debug**.

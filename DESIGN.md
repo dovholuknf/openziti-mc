@@ -1,177 +1,221 @@
-# ziti-minecraft -- Design
+# OpenZiti MC: design
 
-A Minecraft (Java Edition) mod that routes Minecraft's network traffic over
-[OpenZiti](https://openziti.io). Players join servers by Ziti service name instead of by
-IP/port; dedicated and integrated servers bind on a Ziti service instead of (or in
-addition to) a TCP port.
-
-This document captures the v1 architecture. Status: draft, written 2026-05-22.
+How the mod carries Minecraft (Java Edition) over [OpenZiti](https://openziti.io). Written for contributors. For a
+narrative version, see [BLOG.md](BLOG.md); for zrok's control plane, see
+[docs/blog-zrok2-control-plane.md](docs/blog-zrok2-control-plane.md).
 
 ## Goals
 
-1. A Minecraft client running this mod can join a vanilla-compatible server that is only
-   reachable over an OpenZiti overlay -- no public TCP listener, no port-forwarding, no
-   public DNS.
-2. A Minecraft server (dedicated or integrated) running this mod can bind on a Ziti
-   service so authorized identities are the only entities able to reach it.
-3. Identity setup is a one-time, file-based step in v1. The identity-loading layer is an
-   interface so a future zrok loader can drop in without touching the network code.
-4. Ship for Fabric on MC 1.20.1, 1.21.1, and 1.21.4. The codebase is laid out as one
-   shared `common/` source folder pulled into per-MC-version Loom modules, so the
-   same source compiles three times against three MC mapping sets. NeoForge / Forge
-   are not currently supported.
+1. A client with the mod joins a server that is reachable only over OpenZiti: no public TCP listener, no port
+   forwarding, no public DNS.
+2. A server with the mod (dedicated, or a single player world opened to LAN) binds an OpenZiti service, so only
+   identities allowed by policy can reach it.
+3. Two ways to get the identity and the permissions: an identity file from your own OpenZiti network (OpenZiti), or
+   the `zrok2` API (zrok). The network code does not care which.
+4. The player picks the network where they already host and join: **Open to LAN** and **Add Server**, using only
+   Minecraft's own widgets. No settings file to edit and no restart.
+5. Fabric on every Minecraft version from 1.20 to 1.21.11, from one source tree, in as few jars as possible.
 
-## Non-goals (v1)
+## Non-goals
 
-- In-game enrollment UI. v1 reads an existing identity from disk.
-- A custom URI scheme. Service names go in the existing "Server Address" text field.
-- Bedrock Edition support. Java only.
-- Replacing Minecraft's protocol -- we only swap the transport.
-- Per-player ACLs inside the server. Identity-based access is enforced by OpenZiti at
-  the overlay layer; the Minecraft server still sees standard player auth.
+- A tunnel, relay, or proxy. The mod swaps the transport under Minecraft's own protocol.
+- Per-player access lists inside Minecraft. OpenZiti decides who reaches the server; Minecraft still checks accounts.
+- Bedrock Edition, NeoForge, Forge.
 
-## High-level architecture
+## Architecture
 
 ```
-+--------------------+        +--------------------+        +--------------------+
-|  Minecraft client  |        |   ziti-minecraft   |        |  ziti-sdk-jvm      |
-|  (Connection /     | ---->  |  Mixin layer       | ---->  |  ZitiChannel /     |
-|   ConnectScreen)   |        |  + IdentityProvider|        |  ZitiServerChannel |
-+--------------------+        +--------------------+        +--------------------+
-                                       |                              |
-                                       v                              v
-                              +--------------------+        +--------------------+
-                              | Mojmap class hooks |        |   OpenZiti overlay |
-                              +--------------------+        +--------------------+
+ Minecraft client / server         OpenZiti MC                       ziti-sdk-jvm
++--------------------------+     +------------------------------+     +----------------------+
+| Connection               | --> | ConnectionMixin              | --> | ZitiChannel          |
+| ServerNameResolver       | --> | ServerNameResolverMixin      |     |                      |
+| ServerConnectionListener | --> | ServerConnectionListenerMixin| --> | ZitiServerChannel    |
++--------------------------+     +------------------------------+     +----------------------+
+                                   | identity: file or zrok2              |
+                                   v                                      v
+                                 ZitiMc (contexts, config)          OpenZiti network
 ```
 
-We do not implement a tunnel. We replace Minecraft's Netty channel factory and socket
-address at well-defined Mixin points so the rest of Minecraft sees a normal Netty
-channel that just happens to be backed by Ziti instead of a raw TCP socket.
+The mod does not implement a tunnel. It replaces Minecraft's Netty channel factory and socket address at three Mixin
+points, so the rest of Minecraft sees a normal Netty channel that happens to run over OpenZiti. A second set of
+client-only Mixins adds the **Network** choice to the screens and the connection lines to F3.
 
 ## Module layout
 
 ```
-ziti-minecraft/
-  common/      -- ALL Java source: Ziti integration, identity, address parsing,
-                  config, Fabric ModInitializer entrypoints, Mixin classes targeting
-                  Mojmap-named MC classes. Not a Gradle subproject.
-  mc-1.20.1/   -- per-MC-version Loom build (Java 17, Fabric Loader 0.16+,
-                  Cloth 11, ModMenu 7, Ziti SDK 0.28.1).
-  mc-1.21.1/   -- per-MC-version Loom build (Java 21, Cloth 15, ModMenu 11,
-                  Ziti SDK 0.33.1).
-  mc-1.21.4/   -- per-MC-version Loom build (Java 21, Cloth 17, ModMenu 13,
-                  Ziti SDK 0.33.1).
+common/                   all Java sources, the Mixins, the language file, the icon, and the fabric.mod.json
+                          template. Not a Gradle subproject.
+common/src/compat/<name>/ version-specific source where the Minecraft API changed; each module lists the dirs it uses
+gradle/mc-module.gradle   the one build script, applied to every mc-* module
+mc-<version>/             one module per Minecraft version: only gradle.properties (its version pins)
+compat/                   the compatibility harness (scripts/compat-test.ps1)
+local-maven/              the patched OpenZiti SDK jars (see below)
 ```
 
-Each `mc-X.Y.Z/build.gradle` declares `sourceSets.main.java.srcDir
-"${rootDir}/common/src/main/java"` so Loom compiles common's source against that
-module's MC mappings. There is no per-version Java source duplication; the principle
-is "code in common unless the compiler forces a split." All Mixin targets so far
-(`Connection`, `ServerConnectionListener`, Netty `Bootstrap`) are stable across the
-three MC versions, so no splits exist today.
+`gradle/mc-module.gradle` adds `common/src/main/java` to each module's source set, so the same code compiles against
+each version's Minecraft. The rule is "code in common unless the compiler forces a split". Where the Minecraft API
+changed between versions, the version-specific class lives in a `common/src/compat/<name>` dir, and the module names
+the dirs it builds in its `gradle.properties` line `compat=`:
 
-Dropping Architectury (which was load-bearing only for multi-loader Fabric+NeoForge)
-let us go to plain `fabric-loom` directly with cleaner per-module configuration.
+| compat dir | versions | why |
+| --- | --- | --- |
+| `ping-legacy` / `ping-callback` | 1.20.4 and older / 1.20.5 and newer | `pingServer` gained an `onPingResult` argument |
+| `edit-server-screen` / `manage-server-screen` | 1.21.8 and older / 1.21.9 and newer | `EditServerScreen` was renamed `ManageServerScreen` |
+| `ping-icon` / `ping-icon-id` | 1.20.5 to 1.21.10 / 1.21.11 | `ResourceLocation` was renamed `Identifier` |
+
+These differ only in named (Mojang) mappings, so one jar still runs across them. Changes a jar meets at run time are
+adapters in `common/src/main/java/org/openziti/minecraft/compat/` (`Toasts`, `Nbt`, `Cycles`, `Gfx`), which find the
+shape this Minecraft has through Fabric's `MappingResolver` by intermediary name.
+
+### Release bands
+
+A release ships one jar per band of Minecraft versions: the jar built on the oldest version of a band runs on every
+version in it. The band module lists the band in `gradle.properties` `mc_band`; the build names the jar for it
+(`openziti-mc-0.5.0.mc1.20-1.20.4.jar`), sets the `minecraft` range in `fabric.mod.json`, and writes the list to the
+custom key `openziti:game_versions`, which `scripts/publish.ps1` reads to tag the Modrinth version.
+
+| Band | Built on | Java | OpenZiti SDK |
+| --- | --- | --- | --- |
+| 1.20 to 1.20.4 | 1.20.1 | 17 | 0.28.1-ozmc.1 (0.28.1 is the last release on Java 17) |
+| 1.20.5 to 1.21.11 | 1.20.5 | 21 | 0.36.0-ozmc.2 (0.33.1 could not log in to OpenZiti v2 controllers) |
+
+A version joins a band only after `scripts/compat-test.ps1` passes on it with that band's jar: client and server
+start, every Mixin applies, every reference links, the Network screens render, and a dedicated server or an Open to
+LAN world hosts a live zrok share that a client of the same version joins. The jar does not bundle Netty; the SDK's
+Netty glue links against the Netty each Minecraft version ships. The other `mc-*` modules compile in CI but are not
+released. The evidence is in `compat/BANDS.md`.
+
+### Patched OpenZiti SDK
+
+Both bands build against forks of ziti-sdk-jvm, committed as jars under `local-maven/`. The change: the first bind and
+the first dial wait a short settle window (3 seconds for a bind, 1 for a dial), then pick the edge router with the
+lowest measured latency instead of whichever answered first. 0.36.0-ozmc.2 binds on every router it can reach and
+picks the dial router; 0.28.1-ozmc.1 has one terminator, so its bind picks one router. Every pick is logged (INFO, with
+the candidates at DEBUG). `org.openziti.ZitiRouters` exposes `entryRouter(connection)` and `boundRouters(server)`,
+which the F3 lines use. A router on the player's own LAN wins on latency, so traffic between two games in one house
+stays there. `-PupstreamZiti` builds against upstream instead.
 
 ## Key types
 
-### `IdentityProvider` (common, pluggable)
+### `IdentityProvider`
 
 ```java
 public interface IdentityProvider {
-    /** Load (or enroll on first use) a Ziti context. Idempotent. */
-    ZitiContext load() throws IOException;
-    /** Human-readable label for logs and UI. */
-    String describe();
+    ZitiContext load() throws IOException;  // idempotent
+    String describe();                      // for logs and the settings screen
+    void invalidate();                      // drop the cached context so the next load builds a new one
 }
 ```
 
-v1 implementation: `FileIdentityProvider(Path)`. Accepts either a `.jwt` (enrolls and
-writes the resulting `.json` next to it) or an already-enrolled `.json` (loads it
-directly).
+`FileIdentityProvider(Path)` is the only implementation. It loads an enrolled `.json`. A `.jwt` chosen on a screen is
+enrolled first by `ZitiEnroll` and saved as a `.json` in `config/openziti/` (`IdentityFiles`); a used `.jwt` gets an
+error that names the `.json` it made before, if there is one. For zrok the path is the `zrok2` environment's identity,
+`~/.zrok2/identities/environment.json`.
 
-Planned post-v1: `ZrokIdentityProvider`. zrok is built on OpenZiti and produces share
-tokens / reserved shares; the loader will resolve a zrok share token into the underlying
-Ziti context.
+### `ZitiMc`
 
-### `ZitiNetwork` (common)
+Holds the config and the contexts: one `ZitiContext` per OpenZiti identity file, and one for the zrok environment. At
+startup a daemon thread warms up the default ones, so the first dial does not race the SDK's sign-in. The zrok context
+is reloaded when a new access or a remade share adds a permission the SDK has not seen yet; a context with a bound
+listener is kept. `hostNetwork` decides what a server listens on: the choice from **Open to LAN** for that one world,
+or for a dedicated server and `/publish`, `serverEnabled` and `zrok2Mode` in the config.
 
-Singleton-ish holder for the loaded `ZitiContext`, called by Mixin code. Lazy-loaded
-on first use (first connect attempt or first server bind), so a player with no
-identity configured never trips a load failure.
+### `Network` and `DialPlan`
 
-### `ZitiServiceAddress` (common)
+`Network` is `INTERNET`, `OPENZITI`, or `ZROK`. Each server entry stores its network, and for OpenZiti its identity
+file, in `servers.dat` as extra keys vanilla ignores (`ServerDataMixin`). Before a join or a ping, the screen Mixins
+register the entry's network in `DialPlan` by host, because `ServerNameResolver` only sees the host. An entry with no
+saved network (Direct Connection, or saved before 0.5.0) is guessed from the whole address: a valid `ozmc-` token is
+zrok, a name that `ZitiServiceAddress` accepts is OpenZiti (zrok if `zrok2Mode` is on), and anything else is TCP.
 
-Parses the string the user types into the "Server Address" field. Detection rule for
-v1: if the string contains no `.` and is not a numeric IPv4, treat as a Ziti service
-name. Configurable to a stricter "must start with `ziti:`" prefix mode for users who
-want to be explicit.
+### `ZitiServiceAddress`
 
-### Mixin targets (Mojmap names)
+Decides whether an address can be an OpenZiti name: no `.`, no `:`, not all digits, and not `localhost`, `local`,
+or `lan`. It is used only for the guess above, with the whole address, so `myserver:25565` stays TCP.
 
-| MC class                                              | Hook                                            | Purpose                                                                    |
-| ----------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| `net.minecraft.network.Connection`                    | `@Redirect` on the `Bootstrap.channel(...)` and `.connect(...)` calls | Use `ZitiChannel.class` and `ZitiAddress.Dial(serviceName)` when the destination is a Ziti service. |
-| `net.minecraft.client.multiplayer.resolver.ServerAddress` | `@Inject` on `parseString` | Recognize Ziti-service-name inputs so the resolver pipeline does not reject them. |
-| `net.minecraft.client.multiplayer.resolver.ServerNameResolver` | `@Inject` on `resolveAddress` | Short-circuit DNS lookup for Ziti service names.                            |
-| `net.minecraft.server.network.ServerConnectionListener` | `@ModifyArg` / `@Inject` on `startTcpServerListener` | Add a `ZitiServerChannel` bind alongside (or instead of) the TCP listener. |
+### Screens
 
-We will follow the `@Redirect` / `@ModifyArg` style e4mc uses rather than full method
-rewrites. This minimizes conflict surface with other networking mods (Krypton,
-ViaFabricPlus, etc.).
+`ShareToLanScreenMixin` and `EditServerScreenMixin` add a `Network` cycle button and the rows each network needs:
+an identity file (`IdentityPicker`: the OS file dialog through LWJGL's TinyFileDialogs, or a file dropped on the
+window) and a service name for OpenZiti; a share name, who can join, and an email list for zrok; and a zrok account
+token box while this computer has no `zrok2` environment. The vanilla Start button stays hidden and is pressed by the
+mod's own once the choice is saved. A changed **Who Can Join** on an existing share asks first with a `ConfirmScreen`.
+`ConnectionMixin` turns the SDK's "service has no terminators" into "Nobody is hosting this server right now."
 
-### Configuration
+`ConnectionInfo` holds what the client is connected through and what this game hosts. `DebugScreenOverlayMixin` adds
+its `[Ziti]` lines to the left column of F3, and `PauseScreenMixin` adds **Reconnect**, which presses vanilla's
+Disconnect and joins the same entry again.
 
-Config file: `config/openziti.json`, schema (as shipped):
+### `zrok2` package
+
+`Zrok2Client` (REST calls), `Zrok2Environment` (the `~/.zrok2` folder in the CLI's layout), `Zrok2Mode` (enable,
+access, reserve share, sync friends, clean up), `Zrok2Ledger` (what this game made, for cleanup after a crash), and
+`Zrok2Tokens` (share names and the `ozmc-` prefix). See [ZROK2.md](ZROK2.md).
+
+## Mixins
+
+| Minecraft class | Hook | Purpose |
+| --- | --- | --- |
+| `net.minecraft.network.Connection` (client) | `@Inject` at the head of `connect`, `@Redirect` on `Bootstrap.channel(...)` and `Bootstrap.connect(...)` | For an OpenZiti name, use `ZitiChannelFactory` and dial `ZitiAddress.Dial(service)`. Waits up to 30 seconds for the service to appear in the SDK's list first. |
+| `net.minecraft.client.multiplayer.resolver.ServerNameResolver` (client) | `@Inject` at the head of `resolveAddress` | Skip DNS for OpenZiti names and pass the name through in a placeholder `InetSocketAddress`. |
+| `net.minecraft.server.network.ServerConnectionListener` (both) | `@ModifyArg` on `childHandler` and `group`, `@Inject` at the tail of `startTcpServerListener`, `@Inject` at the head of `stop` | When the host network is OpenZiti or zrok, bind a `ZitiServerChannel` with Minecraft's own handler and event loop, then close the TCP listener. |
+
+The screen Mixins are client only, in `openziti-screens.mixins.json`: `ShareToLanScreenMixin`,
+`EditServerScreenMixin`, `ServerDataMixin`, `ConnectScreenMixin`, `ServerStatusPingerMixin` (and
+`OnlineServerEntryMixin` where built, added by `ScreensMixinPlugin`), `DebugScreenOverlayMixin`, and
+`PauseScreenMixin`.
+
+The hooks follow the `@Redirect` / `@ModifyArg` style of [e4mc](https://github.com/vgskye/e4mc-minecraft-architectury)
+rather than rewriting methods, to keep conflicts with other networking mods small.
+
+## Configuration
+
+`config/openziti.json`, written by Cloth Config's AutoConfig. The settings screen is built by hand in
+`ZitiMcModMenu` so it can show the status block.
 
 ```json
 {
   "identityPath": "config/openziti/identity.json",
   "serverEnabled": false,
-  "serviceName": "openziti-mc"
+  "serviceName": "openziti-mc",
+  "zrok2Mode": false,
+  "zrok2Root": "",
+  "zrok2AccountToken": "",
+  "zrok2ApiEndpoint": "",
+  "zrok2ShareName": "",
+  "zrok2ShareOpen": false,
+  "zrok2AccessGrants": [],
+  "zrok2RemakeShare": false,
+  "lanNetwork": "internet",
+  "networkDebug": false
 }
 ```
 
-- `serverEnabled`: opt-in for the server-side bind so single-player worlds and
-  client installations don't spin up a Ziti listener they don't need. When true the
-  vanilla TCP listener is also closed (zero-trust posture).
-- `serviceName`: the OpenZiti service to bind on. Only used when `serverEnabled` is
-  true.
-- The initial `addressDetection` enum (implicit / prefix) was removed during v0.2.x
-  simplification -- the implicit heuristic with a `localhost`/`local`/`lan`
-  deny-list is the only mode now.
+- **Open to LAN** writes `lanNetwork`, `identityPath`, `serviceName`, and the `zrok2Share*` keys from its screen and
+  applies them to that one world. Nothing needs a restart there.
+- `serverEnabled` is for a dedicated server and `/publish`. It is off by default so a client install never starts a
+  listener. When on, the TCP listener is closed: the server is OpenZiti or zrok only.
+- `identityPath` is not in the settings screen; the status block shows whether the file was found.
+- `networkDebug` sets the SDK's log level to DEBUG at once, when the settings are saved.
+- The `zrok2` settings are described in [ZROK2.md](ZROK2.md#settings).
 
-## MC-version differences worth flagging
+## Failure modes
 
-- **1.20.1** is Java 17 and pins the Ziti SDK at 0.28.1 (0.29+ targets Java 21 only).
-  Cloth Config 11.x, ModMenu 7.x.
-- **1.21.1** is Java 21 with the broader 1.21 modding audience baseline. Cloth Config
-  15.x, ModMenu 11.x. Ziti SDK 0.33.1.
-- **1.21.4** is Java 21 with the newest Cloth Config 17.x and ModMenu 13.x. Ziti SDK
-  0.33.1.
+| Failure | Behavior |
+| --- | --- |
+| No identity file | The warm-up logs a warning. The mod stays loaded and normal TCP play works. The screens ask for a file before **Done** or **Start**. |
+| `.jwt` already used | Error on the screen that says so, and names the `.json` the mod saved from it before, if any. |
+| Nobody hosting (no terminators) | "Nobody is hosting this server right now." |
+| Context not active within 15 seconds | Logged; dials may fail. |
+| Service not in the SDK's list within 30 seconds | Logged, then the dial is tried anyway; Minecraft shows its normal connect error. |
+| Bind fails (no permission, no service, `zrok2` error) | The TCP listener is closed too and the error reaches Minecraft: Open to LAN fails with a red chat line that says why, a dedicated server stops. Fail closed. |
+| `zrok2` access fails (refused: closed share, not on the list) | Logged and shown in the settings screen; the dial is tried anyway and fails. Not retried for 30 seconds. |
+| Host remade the share | The old access no longer lets the game dial; the mod forgets it and makes a new one on the next join. |
 
-All three pull from `common/` via a Gradle source-set extension. `fabric.mod.json`
-lives per-module because the MC version pin and dependency floors differ; the source
-files (Java + `openziti.mixins.json`) come from `common/` unchanged.
+## Decisions
 
-## Failure modes and what we do
-
-| Failure                                  | Behavior                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------ |
-| Identity file missing                    | Log a friendly warning. Mod stays loaded; vanilla TCP path unaffected.   |
-| Identity enrollment (jwt) fails          | Log error with the underlying ZitiException. No retry loop in v1.        |
-| User types a Ziti name with no identity  | Toast in-game ("ziti identity not loaded -- check config/openziti.json"). |
-| Server bind enabled, service not granted | Server logs error, falls back to TCP listener if also configured.        |
-| Ziti SDK throw mid-connect               | Treat as connection failure -- MC shows its standard "could not connect". |
-
-## Open questions
-
-1. **Should v1 disable the TCP listener when server-bind-Ziti is enabled?** Defaulting
-   to "Ziti only" gives the strongest security story but breaks LAN play. Probably:
-   keep TCP on for `127.0.0.1` only, Ziti for everyone else.
-2. **Do we need a server allowlist of Ziti identity names mapped to in-game usernames?**
-   Probably not in v1 -- the overlay already authorizes who can reach the listener, and
-   in-game auth is unchanged. Revisit if abuse shows up.
-3. **Will MC's Netty version stay compatible with `ziti-netty` 0.28.x?** Need a smoke
-   test on first build; bump if needed.
+- **TCP listener when hosting over OpenZiti:** closed. The server is OpenZiti only, with no dual listener.
+- **Address detection:** saved per server entry since 0.5.0, guessed from the address only for entries without one. A
+  `ziti:` prefix mode existed early and was removed.
+- **Netty:** not bundled. A bundled Netty 4.1 broke the 1.21.11 server, which ships 4.2.
+- **Netty compatibility:** `ziti-netty` links against the Netty in every supported Minecraft version.

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {{base}}
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  {{canonical}}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  {{ogUrl}}
+  {{ogImage}}
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#0e1411">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/icon-192.png">
+  <link rel="preload" href="fonts/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <style>{{css}}</style>
+  <script src="site.js" defer></script>
+</head>
+<body class="{{bodyClass}}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./">
+        <img src="img/favicon.png" width="64" height="64" alt="">
+        <span>OpenZiti <b>MC</b></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="sr-only">Menu</span>
+        <span class="bars" aria-hidden="true"></span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+          {{nav}}
+        </ul>
+        <a class="btn btn-small btn-ghost" href="{{repoUrl}}" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+{{body}}
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="footer-brand">OpenZiti MC <span class="muted">v{{version}}</span></p>
+        <p class="muted">A Fabric mod for Minecraft Java Edition. Apache-2.0. Not an official Minecraft product; not
+          approved by or associated with Mojang or Microsoft.</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="install.html">Install</a></li>
+        <li><a href="zrok2.html">Play over zrok</a></li>
+        <li><a href="setup.html">OpenZiti setup</a></li>
+        <li><a href="hosting.html">Host over OpenZiti</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="developing.html">Developing</a></li>
+        <li><a href="design.html">Design</a></li>
+        <li><a href="roadmap.html">Roadmap</a></li>
+        <li><a href="blog.html">Blog</a></li>
+        <li><a href="https://modrinth.com/mod/openziti-mc" rel="noopener">Modrinth</a></li>
+        <li><a href="{{repoUrl}}" rel="noopener">GitHub</a></li>
+        <li><a href="{{repoUrl}}/releases" rel="noopener">Releases</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

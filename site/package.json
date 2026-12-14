@@ -1,0 +1,9 @@
+{
+  "name": "openziti-mc-site",
+  "private": true,
+  "description": "Builds the OpenZiti MC website from the repo's markdown. See scripts/build-site.sh.",
+  "type": "module",
+  "dependencies": {
+    "marked": "^15.0.0"
+  }
+}

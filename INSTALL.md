@@ -1,253 +1,139 @@
-# OpenZiti MC -- end-user install
+# Install OpenZiti MC and join a world
 
-How a real player installs and configures OpenZiti MC on a vanilla Minecraft instance
-launched from the Mojang launcher. For controller-side setup (creating the OpenZiti
-service and its access policies) see [SETUP.md](SETUP.md); this doc starts at "I'm a
-player who wants to join my friend's OpenZiti-hosted server" and ends at "I'm in their
-world."
+This guide takes you from a plain Minecraft install to playing in a friend's world. Hosting is in
+[ZROK2.md](ZROK2.md#host-a-world) (zrok) and [HOSTING.md](HOSTING.md) (OpenZiti).
 
-Tested platform: Windows 11, Mojang launcher, Fabric.
+Tested on Windows 11 with the official Minecraft Launcher. Other launchers (Modrinth App, Prism, MultiMC) should work
+too, but are not tested. With one of them, put the jars in that launcher's instance `mods` folder instead.
 
-## Supported Minecraft versions
+## What you need
 
-Each release ships three jars, one per MC version:
+- Minecraft Java Edition. The launcher brings its own Java, so you do not need to install one.
+- The Minecraft version your friend plays on. Every player and the host must use the same version.
+- One of these, from your friend:
+  - **zrok**: the share name, such as `my-world`. You also need your own zrok account ([zrok.io](https://zrok.io)).
+    Send the host the email address of that account so they can let you in, unless their world is set to **Anyone
+    Can Join**.
+  - **OpenZiti**: the service name, such as `openziti-mc`, and an identity file that is allowed to dial it, either
+    an enrolled `.json` or a one-time `.jwt` token. Whoever runs the OpenZiti network makes it for you
+    ([SETUP.md](SETUP.md)).
 
-| MC version | Java |
-| ---------- | ---- |
-| 1.20.1     | 17   |
-| 1.21.1     | 21   |
-| 1.21.4     | 21   |
+## Step 1: install Fabric Loader
 
-Pick whichever your friend's server is on. Mismatched MC + jar will refuse to load.
+1. Download the installer from https://fabricmc.net/use/installer and run it.
+2. On the **Client** tab, pick your Minecraft version and the latest stable loader. Leave the install location at
+   the default and keep **Create profile** checked.
+3. Click **Install**. The Minecraft Launcher now has a `fabric-loader-<version>` profile. Don't start it yet.
 
-## Multiple Fabric profiles on one machine
+## Step 2: install the mods
 
-If you already have a Fabric profile for a different MC version, or you want both
-1.20.1 and 1.21.4 on the same box, give each profile its own **game directory** so
-the mods don't conflict (the OpenZiti MC jar for 1.20.1 will refuse to load on a
-1.21.4 profile, and vice versa).
+You need four jars in the `mods` folder inside your Minecraft folder:
 
-1. Run the Fabric installer once per MC version. Leave the installer's **Launcher
-   Location** at the default `%APPDATA%\.minecraft` so it can find
-   `launcher_profiles.json`.
-2. In the Mojang launcher, edit each profile -> **More Options** -> **Game
-   directory** -> point at a per-version path like `%APPDATA%\.minecraft-1.21.4`.
-3. Run the install script below with `-ModsDir` and `-ConfigDir` pointing at the
-   per-version path:
-   ```powershell
-   & $env:TEMP\install-mods.ps1 -MinecraftVersion 1.21.4 `
-       -ModsDir "$env:APPDATA\.minecraft-1.21.4\mods" `
-       -ConfigDir "$env:APPDATA\.minecraft-1.21.4\config"
-   ```
+| System | Minecraft folder |
+| --- | --- |
+| Windows | `%APPDATA%\.minecraft` |
+| macOS | `~/Library/Application Support/minecraft` |
+| Linux | `~/.minecraft` |
 
-The default (single shared `.minecraft\mods\`) works fine if you only ever run one
-MC version; the per-profile pattern is only needed when you want multiple.
+Download these mods:
 
-## Prerequisites
+| Mod | Why | Where |
+| --- | --- | --- |
+| OpenZiti MC | the mod | [GitHub Releases](https://github.com/dovholuknf/openziti-mc/releases) or [Modrinth](https://modrinth.com/mod/openziti-mc) |
+| Fabric API | required | [Modrinth](https://modrinth.com/mod/fabric-api) |
+| Cloth Config | required, draws the settings screen | [Modrinth](https://modrinth.com/mod/cloth-config) |
+| Mod Menu | recommended, adds the Mods button that opens the settings | [Modrinth](https://modrinth.com/mod/modmenu) |
 
-- Minecraft installed via the Mojang launcher (or a launcher-compatible client like
-  Modrinth App / Prism / MultiMC).
-- The Mojang launcher installs its own Java runtime per MC version, so a separate JDK
-  on your PATH is not required for end-user play.
-- The OpenZiti **service name** your friend told you to connect to.
-- An enrolled OpenZiti identity `.json` file with Dial permission for that service
-  (Bind permission too if you're hosting from your own client). The person who set up
-  the controller hands you this file or walks you through enrolling.
+### The fast way (Windows)
 
-## Fast path: one-shot installer script (recommended)
+The install script does the downloading for you. It asks for your Minecraft version (type yours; the default is
+1.20.1), looks up the OpenZiti MC jar whose band holds that version and the matching jar of each other mod on GitHub
+Releases and Modrinth, shows the list, and downloads them into `%APPDATA%\.minecraft\mods` after you confirm. It
+removes older OpenZiti MC jars from that folder once the new one is in place. It then offers to copy an OpenZiti
+identity `.json` into place; you can skip that, because the game lets you choose the file later. You can
+[read the script](scripts/install-mods.ps1) first.
 
-If you'd rather not click through Modrinth to download four jars, the repo ships an
-installer script that grabs OpenZiti MC plus all required dependencies for you, drops
-them in the right folder, and (optionally) places your enrolled identity.
-
-After Fabric Loader is installed (Step 2 below), run this single line in PowerShell:
+Run this in PowerShell after Step 1:
 
 ```powershell
 iwr https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/scripts/install-mods.ps1 | iex
 ```
 
-Press Enter at each prompt to accept the defaults. The script asks for your Minecraft
-version (1.20.1, 1.21.1, or 1.21.4) and picks the matching OpenZiti MC jar. When it
-asks "Do you have an enrolled OpenZiti identity .json file ready?", answer `y` and
-paste the path to your identity file -- the script copies it to the right place. Then
-skip ahead to **Step 4: launch and configure**.
-
-The manual steps below remain accurate; use them if you prefer to know exactly which
-jars are downloading or if you want pinned versions.
-
-## Step 1: get an enrolled identity .json
-
-This step happens on whichever machine has the `ziti` CLI logged into the controller
-(typically the person running the OpenZiti setup, who is hosting or running setup for
-the rest of the group). It produces a single file -- `<your-name>.json` -- that gets
-copied to the player's machine.
+`iwr ... | iex` runs the script without saving it, which avoids Windows' block on downloaded scripts. To save it and
+pass options instead:
 
 ```powershell
-# 1. Create a per-device identity tagged with the dial role attribute.
-ziti edge create identity clint-laptop --role-attributes minecraft-clients -o clint-laptop.jwt
-
-# 2. Enroll the one-time JWT into a long-lived JSON identity.
-ziti edge enroll --jwt clint-laptop.jwt -o clint-laptop.json
-
-# 3. (Optional) Confirm the role attribute attached correctly.
-ziti edge list identities 'name="clint-laptop"'
+iwr https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/scripts/install-mods.ps1 -OutFile install-mods.ps1
+Unblock-File .\install-mods.ps1
+.\install-mods.ps1 -MinecraftVersion 1.21.4 -IdentityFile C:\path\to\my-identity.json
 ```
 
-The `*.jwt` is single-use and now consumed. The `*.json` is the file the player needs.
+Other options: `-ModsDir`, `-ConfigDir`, `-OpenZitiVersion`, and `-NonInteractive`.
 
-**Transfer the `.json` to the player's machine.** USB drive, OneDrive / Dropbox / etc,
-scp -- whatever channel you trust. The file contains a private key; do not email it
-or post it publicly.
+### By hand
 
-## Step 2: install Fabric Loader on the player's machine
+For each mod in the table, open its page, go to **Versions**, filter by your Minecraft version (and **Fabric**),
+download the top file, and move it into `mods`. For OpenZiti MC from GitHub Releases, pick the jar whose band holds
+your version: `openziti-mc-0.5.0.mc1.20-1.20.4.jar` for 1.20 to 1.20.4, `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` for
+1.20.5 to 1.21.11.
 
-The mod runs on the Fabric mod loader. The official Fabric installer is a one-click
-GUI.
+The OpenZiti MC jar is about 30 MB because it includes the OpenZiti SDK. If yours is under 5 MB, you downloaded the
+`-sources` jar; get the one without a suffix.
 
-1. Download the Windows installer from https://fabricmc.net/use/installer (button:
-   **Download installer (Windows)**). You get `fabric-installer-X.Y.Z.exe`.
-2. Run it. In the installer window:
-   - Tab: **Client**.
-   - Minecraft version: **the one matching your OpenZiti MC jar** (1.20.1, 1.21.1, or
-     1.21.4). Anything else will refuse to load.
-   - Loader version: latest stable. Anything 0.16.x+ for 1.20.1, 0.19.x+ for 1.21.x.
-   - Install location: leave the default (auto-detects `.minecraft`).
-   - Create profile: checked.
-3. Click **Install**, wait for "Successfully installed", close the installer.
-4. Verify: open the Mojang launcher, click the **Play** dropdown -- a new profile
-   `fabric-loader-<your-mc-version>` should appear. Don't launch it yet.
+## Step 3: check that the mod loaded
 
-## Step 3: download and place the mod jars
+1. In the Minecraft Launcher, pick the `fabric-loader-<version>` profile and click **Play**.
+2. Click **Multiplayer**, then **Add Server**. The screen has a **Network** button at the top. If it does, the mod
+   is loaded.
 
-You need **four** jars in `%APPDATA%\.minecraft\mods\`: OpenZiti MC plus three
-dependencies (Fabric API, Cloth Config, ModMenu). Open the mods folder in Explorer
-first (paste `%APPDATA%\.minecraft\mods` into the address bar; create the folder if
-it does not exist), then download each jar below into that folder.
+The mod's settings screen (**Mods**, **OpenZiti MC**, settings button) shows the status at the top: whether the
+identity file was found, whether the OpenZiti and zrok connections are signed in, and any zrok error in red. It does
+not refresh by itself; reopen it to see the latest.
 
-OpenZiti MC (3a) is published on GitHub Releases and on Modrinth -- either works. The
-three dependency mods (3b through 3d) live only on Modrinth.
+## Step 4: join
 
-For each Modrinth download, **filter by your MC version** before picking a file --
-each project has separate jars per MC version.
+1. Click **Multiplayer**, then **Add Server**.
+2. Click **Network** until it shows the one your friend hosts on:
+   - **zrok**: type the share name your friend gave you, such as `my-world`, in **Share Name**. The full token,
+     `ozmc-my-world`, works too. The first time you use zrok on this computer, a **zrok Account Token** box shows
+     up as well; paste your token from your account page at zrok.io
+     ([where to find it](ZROK2.md#set-up)). The mod sets up zrok in the background and says **zrok is ready**.
+   - **OpenZiti**: click **Choose Identity File...** and pick your `.json` or `.jwt`, or drop the file on the
+     window. A `.jwt` is enrolled on the spot and saved as a `.json` in `config/openziti/`. Type the service name,
+     such as `openziti-mc`, in **Service Name**.
+3. Type any **Server Name**, click **Done**, then join the server.
 
-### 3a. OpenZiti MC (the mod itself)
+The first join after starting Minecraft can take a few seconds while the mod signs in. With zrok, the first join to
+a share also asks zrok for your access to it. If the host is not running the world, Minecraft says **Nobody is
+hosting this server right now.**
 
-Direct from GitHub Releases:
+Each server entry keeps its own network and, for OpenZiti, its own identity file, so you can join worlds on
+different OpenZiti networks from one game. Normal servers keep **Network: Internet / LAN** and work as before.
 
-1. Open https://github.com/dovholuknf/openziti-mc/releases
-2. Find the **latest** release at the top.
-3. Under **Assets**, click the jar tagged with your MC version, e.g.
-   `openziti-mc-0.3.1.mc1.21.4.jar`. The browser downloads it.
-4. Move the downloaded file into `%APPDATA%\.minecraft\mods\`.
+An address typed in **Direct Connection**, or a server you added before 0.5.0, has no saved network. The mod then
+guesses from the address: `ozmc-` followed by a share name is zrok, a single word with no dot or port (other than
+`localhost`, `local`, and `lan`) is OpenZiti, and anything else, like `play.example.com` or `192.168.1.20:25565`, is
+a normal server. Edit the entry to set its network for good.
 
-Or via Modrinth:
+The identity file can hold a private key. Move it by USB stick or a file share you trust; don't email it or post it.
 
-1. Open https://modrinth.com/mod/openziti-mc in a browser.
-2. Click **Versions**. The list shows separate version rows per MC target.
-3. **Filter by your MC version** in the sidebar.
-4. Click the row matching your MC, then green **Download** on the version-detail
-   page. Save to `%APPDATA%\.minecraft\mods\`.
+Not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-### 3b. Fabric API (required)
+## Several Minecraft versions on one computer
 
-1. Open https://modrinth.com/mod/fabric-api
-2. Click **Versions**.
-3. Sidebar -> **Game versions** -> click your MC version.
-4. Click the top matching row, then **Download** -> move into `mods\`.
+The Minecraft Launcher shares one `mods` folder across profiles, and each OpenZiti MC jar covers one band of
+Minecraft versions. A jar from the other band, or another mod's jar built for another version, stops the game with
+"Incompatible mods". To keep versions apart, give each profile its own game directory:
 
-### 3c. Cloth Config (required -- powers the in-game settings screen)
+1. Run the Fabric installer once per version, leaving the launcher location at the default.
+2. In the launcher, edit each profile, open **More Options**, and set **Game directory** to its own folder, such as
+   `%APPDATA%\.minecraft-1.21.4`.
+3. Point the installer at that folder:
 
-1. Open https://modrinth.com/mod/cloth-config
-2. Click **Versions**.
-3. Sidebar filters: **Game versions** -> your MC version, **Loaders** -> **Fabric**.
-4. Click the top matching row, then **Download** -> move into `mods\`.
+   ```powershell
+   .\install-mods.ps1 -MinecraftVersion 1.21.4 `
+       -ModsDir "$env:APPDATA\.minecraft-1.21.4\mods" `
+       -ConfigDir "$env:APPDATA\.minecraft-1.21.4\config"
+   ```
 
-### 3d. ModMenu (recommended -- surfaces the Configure button in the in-game mod list)
-
-1. Open https://modrinth.com/mod/modmenu
-2. Click **Versions**.
-3. Sidebar -> **Game versions** -> click your MC version.
-4. Click the top matching row, then **Download** -> move into `mods\`.
-
-### Verify
-
-```powershell
-ls $env:APPDATA\.minecraft\mods | Select-Object Name, Length
-```
-
-You should see four jars. Approximate sizes for sanity:
-
-| Jar prefix             | Size       |
-| ---------------------- | ---------- |
-| `openziti-mc-*.jar`    | ~28-30 MB  |
-| `fabric-api-*.jar`     | ~1-2 MB    |
-| `cloth-config-*.jar`   | ~1 MB      |
-| `modmenu-*.jar`        | ~750 KB    |
-
-If the OpenZiti MC jar is under 5 MB you grabbed the `-sources.jar` or
-`-dev-shadow.jar` by mistake. Re-download the unsuffixed version.
-
-## Step 4: place your identity file
-
-If you used the install script and answered `y` to the identity prompt, this is
-already done; skip ahead. Otherwise:
-
-```powershell
-# Create the dir if it doesn't exist
-New-Item -ItemType Directory -Force -Path $env:APPDATA\.minecraft\config\openziti
-# Copy your enrolled .json into place (adjust the source path to wherever you saved it)
-Copy-Item C:\path\to\your-identity.json $env:APPDATA\.minecraft\config\openziti\identity.json
-```
-
-Verify:
-
-```powershell
-ls $env:APPDATA\.minecraft\config\openziti\identity.json
-```
-
-The file should be 6-15 KB (a Ziti identity .json).
-
-## Step 5: launch Minecraft and verify the mod loaded
-
-1. Open the Mojang launcher.
-2. Click the **Play** dropdown next to the green button and pick the
-   **fabric-loader-<your-mc-version>** profile.
-3. Click **Play**. Minecraft launches; first launch with new mods takes a bit longer
-   while Fabric resolves dependencies.
-4. On the main menu, click **Mods** (a button added by ModMenu).
-5. Find **OpenZiti MC** in the list. Click the gear icon to its right.
-6. The Configure screen opens. Top of the screen shows:
-   - **Identity file: FOUND (X KB at <path>)** in green if the identity is correctly
-     placed. Red "NOT FOUND" means Step 4 didn't take and you need to fix the path.
-   - **Ziti context: Active** in green once the SDK finishes authenticating
-     (sometimes you have to wait a few seconds and reopen the screen).
-7. Leave **OpenZiti server enabled** off (default) unless you're going to host. The
-   **Service name** field is only used for hosting.
-8. Close the screen.
-
-## Step 6: join your friend's server
-
-1. Click **Multiplayer** from the main menu.
-2. Click **Add Server**.
-3. Enter:
-   - **Server Name**: anything you want.
-   - **Server Address**: the OpenZiti service name your friend gave you (e.g.
-     `openziti-mc`). No port. No `https://`. Just the service name.
-4. Click **Done**. The server appears in the list with a ping indicator.
-5. Wait a few seconds for the first ping; sometimes the first dial after a fresh
-   install takes 10-30 seconds while the SDK populates its service catalog.
-6. Click the server row, then **Join Server**.
-
-You should see the world load. If anything goes wrong, the **Configure -> Identity
-file / Ziti context** status block and `%APPDATA%\.minecraft\logs\openziti-mc.log`
-are the first two places to look.
-
-## Common problems
-
-| Symptom                                                  | Fix                                                                                                                                |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| MC won't launch -- "Incompatible mods" screen on startup | Wrong jar for your MC version. Confirm the jar filename ends `.mc<version>.jar` matching your Fabric profile.                      |
-| "Identity file: NOT FOUND" in Configure                  | The `.json` isn't at `config\openziti\identity.json` under the instance dir. Redo Step 4.                                          |
-| Connect fails immediately, "Couldn't connect"            | Service name mismatch, or your identity doesn't have Dial permission. Confirm with the host.                                       |
-| Connect takes ~30 seconds then fails on first attempt    | SDK catalog warmup. Click Join again -- the second attempt usually succeeds.                                                       |
-| Connect succeeds then drops within seconds               | Host's `server.properties` has `online-mode=true`; ask host to set it false for dev testing.                                       |
+Each profile then has its own mods, settings, identity, and worlds.

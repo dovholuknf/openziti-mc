@@ -1,178 +1,123 @@
-# OpenZiti MC -- host a server
+# Host a world over OpenZiti
 
-How to host a Minecraft world over OpenZiti so friends can connect by service
-name without you opening a TCP port, getting a public IP, or registering a DNS
-name. This complements [INSTALL.md](INSTALL.md) (which covers the client side)
-and [SETUP.md](SETUP.md) (which covers controller-side identity + policy
-creation).
+Host a Minecraft world on your own OpenZiti network, so friends connect by service name and your computer opens no
+port to the internet. To host without running an OpenZiti network, use [zrok](ZROK2.md#host-a-world) instead.
 
-Tested platform: Windows 11, Mojang launcher, MC 1.20.1 Fabric.
+This guide starts after the network exists. [SETUP.md](SETUP.md) creates the service, the identities, and the
+policies. Installing the mod is in [INSTALL.md](INSTALL.md).
 
-## What "hosting over OpenZiti" actually means
+## What hosting does
 
-The mod intercepts Netty's `ServerBootstrap.bind(...)` call and, when
-`serverEnabled` is on, binds the integrated server on an OpenZiti service
-instead of (or alongside) the vanilla TCP listener on port 25565. Only
-identities granted **Bind** on that service via service policy can be the
-host; only identities granted **Dial** can connect. The OpenZiti edge router
-brokers traffic; your home network never sees an inbound connection.
+When you start a world on **Network: OpenZiti**, the mod binds your server to the OpenZiti service when it starts
+listening, and then closes Minecraft's normal TCP listener, so the world does not stay open on any port. Only
+identities allowed to **Dial** the service can reach the world, and only identities allowed to **Bind** it can host
+it. If the mod cannot bind the service, it closes the TCP listener anyway and the world is not opened: it fails
+closed, and chat says why.
 
-You don't need the dedicated server jar. A regular Minecraft client with this
-mod can host via **Pause -> Open to LAN** -- vanilla MC's own button. When
-`serverEnabled` is true, the mod intercepts the server-bind path that button
-triggers and binds on the configured OpenZiti service instead of (or in
-addition to) a TCP port.
+You do not need a dedicated server. Minecraft's own **Open to LAN** button starts the same server code, and the mod
+binds it to OpenZiti.
 
-## Prerequisites
+## You need
 
-1. A running OpenZiti controller and at least one edge router. If you don't
-   have one, see [SETUP.md](SETUP.md).
-2. A **bind** identity for the host machine. Created via:
-   ```powershell
-   ziti edge create identity mc-host --role-attributes minecraft-server -o mc-host.jwt
-   ziti edge enroll --jwt mc-host.jwt -o mc-host.json
-   ```
-3. A service named `openziti-mc` (or whatever you want to call it) plus matching
-   bind / dial service policies keyed on the `#minecraft-server` and
-   `#minecraft-clients` role attributes. SETUP.md walks through all of this.
-4. The host machine has Fabric Loader for the MC version installed (see
-   INSTALL.md Step 2) and the matching OpenZiti MC jar in `<mc-dir>\mods\`.
+- An identity allowed to **Bind** the service: `server-mc.json` from SETUP.md, or any identity with the
+  `minecraft-server` role attribute. An enrolled `.json` or a one-time `.jwt` both work.
+- The service name (`openziti-mc` in SETUP.md).
+- The mod installed on the host ([INSTALL.md](INSTALL.md)).
 
-## Step 1: place the bind identity
+## Open the world
 
-Copy `mc-host.json` (or whatever you named it) onto the host machine. **Don't
-email it or post it publicly** -- it contains a private key. USB stick,
-OneDrive, scp, etc.
+1. Start Minecraft with the Fabric profile and open a world in **Singleplayer**.
+2. Press **Esc** and click **Open to LAN**.
+3. Click **Network** until it shows **OpenZiti**.
+4. Click **Choose Identity File...** and pick the host identity, or drop the file on the window. A `.jwt` is enrolled
+   on the spot and saved as a `.json` in `config/openziti/`; pick that `.json` next time, because a `.jwt` works only
+   once.
+5. Type the service name in **Service Name**. The screen shows **Friends join with:** and the name.
+6. Click **Start OpenZiti World**.
 
-```powershell
-# Back up any existing identity, then drop the bind identity in place.
-$cfg = "$env:APPDATA\.minecraft\config\openziti"
-New-Item -ItemType Directory -Force -Path $cfg | Out-Null
-if (Test-Path "$cfg\identity.json") {
-    $ts = Get-Date -Format "yyyyMMdd-HHmmss"
-    Move-Item "$cfg\identity.json" "$cfg\identity.json.bak-$ts"
-}
-Move-Item C:\path\to\mc-host.json "$cfg\identity.json"
-```
-
-If the host runs from a custom game directory (because you have multiple Fabric
-profiles on one box -- see below), replace `.minecraft` with that dir name.
-
-## Step 2: flip `serverEnabled` on
-
-The mod ships with `serverEnabled: false` so that adding it to a client install
-doesn't accidentally start a listener. For a host, set it to `true` so the
-Open-to-OpenZiti path binds:
-
-```powershell
-$cfgDir = "$env:APPDATA\.minecraft\config"
-$cfg = @{
-    identityPath  = "config/openziti/identity.json"
-    serverEnabled = $true
-    serviceName   = "openziti-mc"
-} | ConvertTo-Json
-Set-Content -Path "$cfgDir\openziti.json" -Value $cfg -Encoding UTF8
-Get-Content "$cfgDir\openziti.json"
-```
-
-You can also flip the toggle in-game (**Mods -> OpenZiti MC -> gear**), but the
-fields are marked `RequiresRestart`, so you'd need to launch once, change, and
-restart.
-
-## Step 3: launch and open the world
-
-1. Open the Mojang launcher, pick the matching `fabric-loader-<mc-version>`
-   profile, click Play.
-2. **Singleplayer** -> pick a world or create one. Spawn in.
-3. Press **Esc** -> click **Open to LAN**.
-4. The chat shows the standard "Local game hosted on port ..." message; the
-   `openziti-mc.log` shows: `Ziti listener bound on service 'openziti-mc'`.
-
-The vanilla TCP listener is also closed when `serverEnabled=true`, so nothing
-is exposed on 25565 -- zero-trust posture by default.
-
-## Step 4: give clients the service name + their identities
-
-Each player needs:
-- An enrolled **dial** identity (`#minecraft-clients` role attribute).
-- The service name (`openziti-mc` here).
-- The client install per [INSTALL.md](INSTALL.md).
-
-They add the server in Multiplayer with **Server Address = `openziti-mc`** (no
-port, no protocol). The mod resolves it as a Ziti service via the bundled SDK.
-
-## Verifying access before launching
-
-You can confirm a given identity has the right permissions without launching
-Minecraft:
-
-```powershell
-ziti edge policy-advisor identities -q mc-host
-```
-
-Expected output for a working bind identity:
-```
-OKAY : mc-host (1) -> openziti-mc (1) Common Routers: (1/1) Dial: N Bind: Y
-```
-
-For a dial identity it should show `Dial: Y Bind: N`. If `Common Routers: 0/1`,
-the identity-to-edge-router policies are wrong (the identity has no edge router
-it can reach).
-
-## Multiple Fabric versions on one host (per-profile game dirs)
-
-If you want multiple Fabric profiles on one machine (e.g. one host for MC
-1.20.1 friends, another for 1.21.4), the Mojang launcher's default behavior of
-sharing `%APPDATA%\.minecraft\mods\` across all profiles will break things --
-the OpenZiti MC jar for 1.20.1 will refuse to load on a 1.21.4 profile.
-
-**Fix**: give each profile its own game dir.
-
-1. Run the Fabric installer once per MC version, leaving **Launcher Location**
-   at the default `%APPDATA%\.minecraft` (the installer needs to find
-   `launcher_profiles.json` there).
-2. In the Mojang launcher, edit each Fabric profile -> **More Options** ->
-   **Game directory** -> point at a per-profile path, e.g.
-   `%APPDATA%\.minecraft-1.20.1\` and `%APPDATA%\.minecraft-1.21.4\`.
-3. Run the installer script with `-ModsDir` and `-ConfigDir` pointing at the
-   per-profile path:
-   ```powershell
-   & $env:TEMP\install-mods.ps1 `
-       -MinecraftVersion 1.20.1 `
-       -ModsDir "$env:APPDATA\.minecraft-1.20.1\mods" `
-       -ConfigDir "$env:APPDATA\.minecraft-1.20.1\config" `
-       -IdentityFile C:\path\to\mc-host.json
-   ```
-4. Now each profile is fully isolated -- different mods, different identity,
-   different `openziti.json`, different world saves.
-
-This is the cleanest pattern for development too: keep a `.minecraft-1.20.1\`
-that points at the bind identity for testing host flows, and a
-`.minecraft-1.21.4\` that points at the dial identity for testing client flows,
-all on one box.
-
-## Troubleshooting
-
-| Symptom                                                    | Diagnostic                                                                                                                                                                       |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Log says `Ziti listener bound on service 'openziti-mc'`    | Working. Clients can connect.                                                                                                                                                    |
-| `Open to LAN` doesn't appear in the pause menu        | `serverEnabled` is `false`. Edit `openziti.json` and relaunch, or flip the toggle in the in-game Mods screen and restart MC.                                                     |
-| `policy-advisor` shows `Bind: N`                           | The identity doesn't have the bind role attribute, or the bind service policy doesn't grant that attribute. Re-run `ziti edge update identity ... --role-attributes minecraft-server`. |
-| Client gets `Couldn't connect`                             | Run `ziti edge policy-advisor identities -q <client-identity>` -- confirm `Dial: Y` on the service. If `N`, fix the dial policy.                                                 |
-| Client connects but disconnects after Login Start          | `online-mode=true` and you're not Mojang-authenticated. For dev testing, edit `server.properties` (or use the integrated server with offline players).                           |
-| Multiple players: one connects, others fail                | Each client needs its own enrolled identity. They can't share a single `.json`; the SDK rejects concurrent sessions on the same identity.                                        |
-| Client times out at ~30s on a fresh launch                 | The SDK's service catalog hasn't picked up the host's terminator yet. **Start the host first** -- look for `Ziti listener bound on service 'openziti-mc'` in the host's log -- then launch (or relaunch) Minecraft on the client. The SDK refreshes the catalog every ~60s; MC's connect timeout fires after ~30s, so a client that launched before the host has a stale empty catalog. (Tracked: force-refresh on dial is a planned fix.) |
-
-## Logs
-
-Same locations as the client side (see SETUP.md "Finding the logs"). The
-host-side line you want is:
+Chat shows:
 
 ```
-[ziti-minecraft] Binding Minecraft server to Ziti service 'openziti-mc'
+OpenZiti: hosting service 'openziti-mc'. Friends add a server with Network: OpenZiti and Service Name: openziti-mc
+```
+
+and `logs\openziti-mc.log` shows:
+
+```
+[ziti-minecraft] Binding Minecraft server to OpenZiti service 'openziti-mc'
 [ziti-minecraft] Ziti listener bound on service 'openziti-mc'
-[ziti-minecraft] Closing vanilla TCP listener(s)
+[ziti-minecraft] Closing vanilla TCP listener(s) -- Ziti-only mode
 ```
 
-If you don't see the bind line, check `policy-advisor` first -- the most common
-failure is a bind-role-attribute mismatch, not a runtime problem.
+The screen remembers the network, identity, and service, so next time it opens ready to start. You do not change any
+setting or restart Minecraft to host. The choice applies to that one world: **Network: LAN** opens a world on the
+local network as usual.
+
+Start the host before your friends start Minecraft. A player whose game started before the service was bound may
+not see it for about a minute; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+The identity file holds a private key, so move it by USB stick or a file share you trust. The identity you host with
+does not have to be the one you join other worlds with: each server entry on **Add Server** keeps its own identity
+file.
+
+## Tell your friends
+
+Each friend needs:
+
+- Their own identity allowed to **Dial** the service (`minecraft-clients` role attribute in SETUP.md). Give every
+  player a separate identity rather than one shared file.
+- The service name.
+- The mod, installed with [INSTALL.md](INSTALL.md).
+
+They join with **Multiplayer**, **Add Server**, **Network: OpenZiti**, their identity file, and the service name.
+
+Minecraft still checks each player's Microsoft account when they join your world, so a player needs a real,
+signed-in account. Offline or cracked accounts cannot join.
+
+## Routers
+
+The mod measures the latency to each edge router it may use. A joining game connects through the one with the lowest
+latency. A hosting game binds on every router it can reach, or on the 1.20 to 1.20.4 jar, on the one with the lowest
+latency. Both log what they picked. If you run an edge router at home, games on your home network pick it by
+themselves, so a player in the same house stays on your LAN. Press **F3** in game to see the router you are connected
+through; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md#see-the-connection).
+
+## A dedicated server
+
+A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices from its own
+`config/openziti.json`. Put the mod and Fabric API in the server's `mods` folder (Cloth Config too, which the mod
+requires), and the bind identity at `config/openziti/identity.json` under the server folder. Start the server once to
+make the settings file, stop it, and set:
+
+```json
+{
+  "identityPath": "config/openziti/identity.json",
+  "serverEnabled": true,
+  "serviceName": "openziti-mc"
+}
+```
+
+Leave the other keys as the mod wrote them. The mod binds when the server starts. `/publish` in a single player world
+follows the same settings.
+
+Leave `online-mode=true` in `server.properties` for real players. Minecraft still checks each player's Microsoft
+account on top of the OpenZiti identity check.
+
+## Remove a player
+
+A player can join only while their identity is allowed to **Dial** the service. To stop someone joining, on the
+machine where you run the `ziti` CLI, either delete their identity:
+
+```powershell
+ziti edge delete identity <their identity name>
+```
+
+or take away the role attribute the Dial policy matches (`minecraft-clients` in SETUP.md). `--role-attributes`
+replaces the whole list, so name only the attributes they should keep:
+
+```powershell
+ziti edge update identity <their identity name> --role-attributes <attributes to keep>
+```
+
+To check what an identity may do, see [Check permissions with
+policy-advisor](TROUBLESHOOTING.md#check-permissions-with-policy-advisor).

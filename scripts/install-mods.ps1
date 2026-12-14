@@ -18,11 +18,11 @@
     No Modrinth account or token required -- the public REST API is used.
 
     OpenZiti MC ships one jar per supported Minecraft version. The installer picks
-    the jar tagged "+mc{MinecraftVersion}" from the GitHub release assets.
+    the jar named "*.mc{MinecraftVersion}.jar" from the GitHub release assets.
 
 .PARAMETER MinecraftVersion
     Minecraft version. Must be one of the targets a release was built for
-    (currently 1.20.1, 1.21.1, or 1.21.4). Default 1.20.1.
+    (1.20 to 1.21.10 as of v0.4.x). Default 1.20.1.
 
 .PARAMETER ModsDir
     Target mods directory. Default %APPDATA%\.minecraft\mods (Mojang launcher default).
@@ -83,7 +83,7 @@ function Ask([string]$prompt, [string]$default) {
 
 Write-Host ""
 Write-Host "OpenZiti MC installer" -ForegroundColor Green
-Write-Host "Downloads OpenZiti MC + the four required Fabric dependencies into your"
+Write-Host "Downloads OpenZiti MC + its three Fabric dependencies into your"
 Write-Host "Minecraft mods folder. Press Enter at any prompt to accept the default."
 
 # -- Inputs ------------------------------------------------------------------
