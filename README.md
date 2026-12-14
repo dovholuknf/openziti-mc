@@ -78,6 +78,18 @@ and later are in progress; see [TODO.md](docs/TODO.md). NeoForge and Forge are n
 - [GAMES.md](docs/GAMES.md): the same idea for other games, coming soon.
 - [TODO.md](docs/TODO.md): planned work.
 
+## Leave a star
+
+OpenZiti MC is built on two open source projects. A star on GitHub helps other people find them.
+
+[![Star OpenZiti](https://img.shields.io/github/stars/openziti/ziti?style=social&label=Star%20OpenZiti)](https://github.com/openziti/ziti)
+[![Star zrok](https://img.shields.io/github/stars/openziti/zrok?style=social&label=Star%20zrok)](https://github.com/openziti/zrok)
+[![Star OpenZiti MC](https://img.shields.io/github/stars/dovholuknf/openziti-mc?style=social&label=Star%20OpenZiti%20MC)](https://github.com/dovholuknf/openziti-mc)
+
+Want your own business to work like this, reachable only by the people you allow? OpenZiti and zrok are open source,
+so you can run them yourself. If you would rather not run them, [NetFoundry](https://netfoundry.io), the company that
+builds both and runs the free zrok.io service, runs them for you.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

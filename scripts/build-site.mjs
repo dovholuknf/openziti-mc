@@ -296,7 +296,7 @@ function landing() {
   const vs = mcVersions();
   const gameCards = games().map((g) => `
           <li class="game">
-            ${g.status ? `<span class="soon">${escapeHtml(g.status)}</span>` : ""}
+            ${g.status ? `<p class="tag tag-amber">${escapeHtml(g.status)}</p>` : ""}
             <h3>${escapeHtml(g.game)}</h3>
             <p>${escapeHtml(g.how)}</p>
             ${g.prefix ? `<p class="token">${escapeHtml(g.prefix)}my-world</p>` : ""}

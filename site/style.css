@@ -307,6 +307,7 @@ h1, h2, h3, h4 {
 }
 .tag-blue { color: #a9c4ff; background: rgba(61, 123, 255, .14); border: 1px solid rgba(61, 123, 255, .5); }
 .tag-pink { color: #ffb3c4; background: rgba(255, 77, 122, .12); border: 1px solid rgba(255, 77, 122, .5); }
+.tag-amber { color: #ffdf9e; background: rgba(255, 200, 87, .12); border: 1px solid rgba(255, 200, 87, .5); }
 
 .ticks { list-style: none; padding: 0; margin: 4px 0 26px; }
 .ticks li { position: relative; padding-left: 28px; margin: 8px 0; color: #c2cec5; }
@@ -351,21 +352,25 @@ h1, h2, h3, h4 {
   list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
 }
 .game {
-  position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px;
   box-shadow: 4px 4px 0 #050806; transition: transform .12s ease, border-color .12s ease;
 }
 .game:hover { transform: translate(-2px, -2px); border-color: #4a5e51; }
-.game .soon {
-  position: absolute; top: -10px; right: 12px; transform: rotate(3deg); font: 700 .72rem var(--font);
-  letter-spacing: .06em; text-transform: uppercase; color: #1a1205; background: var(--amber);
-  border-radius: 999px; padding: 3px 10px; box-shadow: 2px 2px 0 #050806;
-}
 .game h3 { font-size: 1.08rem; margin-bottom: 6px; }
 .game p { margin: 0; color: var(--muted); font-size: .92rem; }
+.game .tag { margin: 0 0 10px; color: #ffdf9e; font-size: .72rem; }
 .game .token {
   margin-top: 12px; display: inline-block; font: 600 .82rem var(--mono); color: var(--grass);
   background: #0b100d; border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px;
 }
+
+/* ---- stars ---------------------------------------------------------------------------------------------------- */
+
+.star-card { display: flex; flex-direction: column; gap: 10px; }
+.star-card p { margin: 0; }
+.star-card .stars { align-self: flex-start; margin-top: auto; }
+.star-card .btn { align-self: flex-start; }
+.sponsor { margin: 26px 0 0; color: var(--muted); max-width: 46em; }
 
 /* ---- final call to action ------------------------------------------------------------------------------------- */
 
