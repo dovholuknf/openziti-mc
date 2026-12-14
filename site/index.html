@@ -1,0 +1,280 @@
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Fabric mod &middot; Minecraft Java {{mcRange}}</p>
+          <h1>Play together.<br><span class="grad">Open nothing.</span></h1>
+          <p class="lede">Play with friends without port forwarding. Host and join worlds over OpenZiti or zrok.
+            Your world is reached by name, not by an open port: no public IP, no server rental. Friends type a name
+            like <code>my-world</code> and they are in, if you let them.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="install.html">Install the mod</a>
+            <a class="btn btn-ghost" href="#how">How it works</a>
+          </div>
+          <ul class="hero-facts">
+            <li><b>{{mcCount}}</b> Minecraft versions</li>
+            <li><b>0</b> open ports</li>
+            <li><b>2</b> ways to play</li>
+          </ul>
+        </div>
+        <div class="hero-art">
+          <img src="img/logo.webp" width="640" height="640" alt="The OpenZiti logo built from Minecraft blocks in a
+            grassy valley">
+        </div>
+      </div>
+      <div class="grass" aria-hidden="true"></div>
+    </section>
+
+    <section class="section features" aria-labelledby="why">
+      <div class="wrap">
+        <h2 id="why" class="section-title">Why players use it</h2>
+        <ul class="cards three">
+          <li class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M3 7h10v8H3z M5 7V4a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor"
+                stroke-width="2" shape-rendering="crispEdges"/></svg>
+            </div>
+            <h3>No port forwarding</h3>
+            <p>Your computer only makes outgoing connections. No router settings, no public IP, and no open game
+              port for scanners to find.</p>
+          </li>
+          <li class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z" fill="none" stroke="currentColor"
+                stroke-width="2"/></svg>
+            </div>
+            <h3>Private by default</h3>
+            <p>Only the people you allow can reach your world. Everyone else cannot even tell it exists. Minecraft
+              still checks accounts on top.</p>
+          </li>
+          <li class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M2 4h12v9H2z M2 7h12 M6 4v9" fill="none" stroke="currentColor"
+                stroke-width="2" shape-rendering="crispEdges"/></svg>
+            </div>
+            <h3>The screens you already know</h3>
+            <p>Pick the network on <b>Open to LAN</b> and <b>Add Server</b>: LAN, OpenZiti, or zrok. No settings
+              file, no restart. Normal servers keep working.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section how" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title" class="section-title">How it works</h2>
+        <p class="section-lede">The mod swaps Minecraft's network connection for an
+          <a href="https://openziti.io" rel="noopener">OpenZiti</a> one. OpenZiti only connects people whose identity
+          is allowed in, and your world binds a <em>name</em> instead of a port.</p>
+        <figure class="diagram">
+          <div class="diagram-scroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small
+            screens)">
+          <svg viewBox="0 0 960 360" role="img" aria-labelledby="dg-title dg-desc">
+            <title id="dg-title">How a friend reaches your world</title>
+            <desc id="dg-desc">Your computer and each friend's computer make outgoing connections to the OpenZiti
+              network. The network connects a friend to your world only if their identity is allowed. With zrok the
+              mod gets the identity and permissions from the zrok2 API first. No port is open on your computer.
+            </desc>
+            <defs>
+              <linearGradient id="g-brand" x1="0" x2="1">
+                <stop offset="0" stop-color="#ff4d7a"/>
+                <stop offset=".5" stop-color="#9b5cff"/>
+                <stop offset="1" stop-color="#3d7bff"/>
+              </linearGradient>
+              <pattern id="p-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <path d="M16 0H0V16" fill="none" stroke="#ffffff" stroke-opacity=".06"/>
+              </pattern>
+              <marker id="m-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M0 0L10 5L0 10z" fill="#9fe870"/>
+              </marker>
+            </defs>
+
+            <!-- control plane lane -->
+            <rect x="300" y="14" width="360" height="56" rx="4" fill="#1b2430" stroke="#3d7bff" stroke-dasharray="6 5"/>
+            <text x="480" y="38" class="dg-label" text-anchor="middle"><tspan class="dg-code">zrok2</tspan> API
+              (zrok only)</text>
+            <text x="480" y="58" class="dg-small" text-anchor="middle">hands out an identity and permissions</text>
+            <path d="M300 42 C230 42 170 70 160 104" class="dg-ctl" marker-end="url(#m-arrow)"/>
+            <path d="M660 42 C730 42 790 70 800 104" class="dg-ctl" marker-end="url(#m-arrow)"/>
+
+            <!-- host -->
+            <g transform="translate(40 110)">
+              <rect width="240" height="200" rx="4" fill="#17201b" stroke="#2f3d34"/>
+              <rect x="20" y="24" width="64" height="64" fill="#5d9b37"/>
+              <rect x="20" y="24" width="64" height="18" fill="#7cc046"/>
+              <rect x="20" y="42" width="64" height="46" fill="#7a5533"/>
+              <rect x="36" y="56" width="10" height="10" fill="#5e3f23"/>
+              <rect x="60" y="70" width="10" height="10" fill="#5e3f23"/>
+              <text x="100" y="48" class="dg-label">Your world</text>
+              <text x="100" y="70" class="dg-small">binds a name:</text>
+              <text x="100" y="88" class="dg-mono">my-world</text>
+              <rect x="20" y="118" width="200" height="56" rx="3" fill="#2a1518" stroke="#ff4d7a"/>
+              <text x="120" y="142" class="dg-label" text-anchor="middle" fill="#ffb3c4">game port: closed</text>
+              <text x="120" y="162" class="dg-small" text-anchor="middle">no public IP needed</text>
+            </g>
+
+            <!-- network -->
+            <g transform="translate(340 110)">
+              <rect width="280" height="200" rx="4" fill="url(#p-grid)" stroke="url(#g-brand)" stroke-width="3"/>
+              <rect width="280" height="200" rx="4" fill="#9b5cff" fill-opacity=".07"/>
+              <text x="140" y="74" class="dg-title" text-anchor="middle">OpenZiti network</text>
+              <text x="140" y="104" class="dg-small" text-anchor="middle">checks every identity</text>
+              <text x="140" y="124" class="dg-small" text-anchor="middle">before a packet moves</text>
+              <text x="140" y="160" class="dg-small" text-anchor="middle" fill="#9fe870">encrypted end to end</text>
+            </g>
+
+            <!-- friends -->
+            <g transform="translate(680 110)">
+              <rect width="240" height="200" rx="4" fill="#17201b" stroke="#2f3d34"/>
+              <text x="20" y="40" class="dg-label">Friends</text>
+              <text x="20" y="62" class="dg-small">Add Server, type the name</text>
+              <g transform="translate(20 84)">
+                <rect width="200" height="30" rx="3" fill="#0b0f0d" stroke="#9fe870"/>
+                <text x="12" y="20" class="dg-mono">my-world</text>
+              </g>
+              <text x="20" y="150" class="dg-small" fill="#9fe870">allowed: joins</text>
+              <text x="20" y="176" class="dg-small" fill="#ffb3c4">not allowed: nothing to find</text>
+            </g>
+
+            <!-- data plane arrows: both sides dial out -->
+            <path d="M280 210 H336" class="dg-data" marker-end="url(#m-arrow)"/>
+            <path d="M680 210 H624" class="dg-data" marker-end="url(#m-arrow)"/>
+            <text x="308" y="236" class="dg-tiny" text-anchor="middle">out</text>
+            <text x="652" y="236" class="dg-tiny" text-anchor="middle">out</text>
+          </svg>
+          </div>
+          <figcaption>Both sides only connect <em>out</em> to the network. Nothing connects in to your
+            computer.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><b>Host</b> clicks <b>Open to LAN</b>, picks <b>Network: zrok</b> or <b>OpenZiti</b>, and starts
+            the world. It binds its name on the network and closes Minecraft's normal port.</li>
+          <li><b>Friends</b> add a server on the same network, with that name. The mod dials it over OpenZiti
+            instead of the internet, through the router with the lowest latency.</li>
+          <li><b>The network</b> lets the connection through only if the friend's identity is allowed. Minecraft's
+            own login happens on top, as usual.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section modes" id="modes" aria-labelledby="modes-title">
+      <div class="wrap">
+        <h2 id="modes-title" class="section-title">Two ways to play</h2>
+        <p class="section-lede">Game traffic works the same in both. The difference is who sets up the network.</p>
+        <div class="cards two">
+          <article class="card mode mode-zrok">
+            <p class="tag tag-blue">Easiest</p>
+            <h3>zrok</h3>
+            <p>Use a <a href="https://zrok.io" rel="noopener">zrok</a> account and let zrok run the network. The mod
+              calls the <code>zrok2</code> API itself, so there is nothing else to install.</p>
+            <ul class="ticks">
+              <li>Paste your zrok account token once, in the game</li>
+              <li>Your world gets a fixed share name, like <code>my-world</code></li>
+              <li>Only These Emails, or Anyone Can Join</li>
+              <li>Each friend needs their own zrok account</li>
+            </ul>
+            <a class="btn btn-primary" href="zrok2.html">Play over zrok</a>
+          </article>
+          <article class="card mode mode-ziti">
+            <p class="tag tag-pink">Full control</p>
+            <h3>OpenZiti</h3>
+            <p>Run your own <a href="https://openziti.io" rel="noopener">OpenZiti</a> network and decide everything:
+              identities, services, and policies.</p>
+            <ul class="ticks">
+              <li>One identity file per player: pick it in the game, <code>.jwt</code> or <code>.json</code></li>
+              <li>Friends join by service name, like <code>openziti-mc</code></li>
+              <li>Policies decide who may host and who may join</li>
+              <li>A setup script creates it all in one go</li>
+            </ul>
+            <a class="btn btn-ghost" href="setup.html">Set up OpenZiti</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section start" id="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <h2 id="start-title" class="section-title">Get started</h2>
+        <ol class="cards three numbered">
+          <li class="card">
+            <h3>Install</h3>
+            <p>Install <a href="https://fabricmc.net/use/installer" rel="noopener">Fabric Loader</a>, then OpenZiti
+              MC, Fabric API, Cloth Config, and Mod Menu. On Windows one line does it:</p>
+            <div class="code"><span class="code-lang">powershell</span><pre><code>iwr https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/scripts/install-mods.ps1 | iex</code></pre></div>
+            <a href="install.html">Install guide</a>
+          </li>
+          <li class="card">
+            <h3>Host</h3>
+            <p>Open your world, click <b>Open to LAN</b>, pick <b>Network: zrok</b> or <b>OpenZiti</b>, and start
+              it. Send your friends the name.</p>
+            <a href="zrok2.html#host-a-world">Host with zrok</a> &middot;
+            <a href="hosting.html">Host with OpenZiti</a>
+          </li>
+          <li class="card">
+            <h3>Join</h3>
+            <p><b>Multiplayer</b>, <b>Add Server</b>, pick the same <b>Network</b>, and type the name. No IP, no
+              port.</p>
+            <a href="install.html#step-4-join">Join a world</a>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section shots" aria-labelledby="shots-title">
+      <div class="wrap">
+        <h2 id="shots-title" class="section-title">In the game</h2>
+        <div class="gallery">
+          <figure>
+            <img src="img/shot-host-zrok.webp" width="960" height="540" loading="lazy"
+              alt="Minecraft's Open to LAN screen with Network set to zrok, the share name my-world, Who Can Join set
+                to Only These Emails, and two friends' emails">
+            <figcaption>Host over zrok: a share name and who can join.</figcaption>
+          </figure>
+          <figure>
+            <img src="img/shot-join-zrok.webp" width="960" height="540" loading="lazy"
+              alt="Minecraft's Edit Server Info screen with Network set to zrok and the share name my-world">
+            <figcaption>Join over zrok: the share name your friend sent.</figcaption>
+          </figure>
+          <figure>
+            <img src="img/shot-host-openziti.webp" width="960" height="540" loading="lazy"
+              alt="Minecraft's Open to LAN screen with Network set to OpenZiti, an identity file, a Choose Identity
+                File button, and the service name openziti-mc">
+            <figcaption>Host over OpenZiti: pick or drop an identity file.</figcaption>
+          </figure>
+          <figure>
+            <img src="img/shot-server-list-zrok.webp" width="960" height="540" loading="lazy"
+              alt="Minecraft's multiplayer list showing a server on zrok online">
+            <figcaption>It shows up like any other server.</figcaption>
+          </figure>
+          <figure class="wide">
+            <img src="img/shot-log.webp" width="1100" height="531" loading="lazy"
+              alt="A Minecraft world in play, with the log behind it showing the mod resolving and dialing the
+                OpenZiti service openziti-mc">
+            <figcaption>Playing over OpenZiti. The log shows the mod dialing the service.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section games" id="games" aria-labelledby="games-title">
+      <div class="wrap">
+        <h2 id="games-title" class="section-title">Not just Minecraft</h2>
+        <p class="section-lede">The same idea, with the same two modes, is <b>in development</b> for eight more
+          games. Not released yet. <a href="games.html">Read more</a>.</p>
+        <ul class="game-grid">{{games}}
+        </ul>
+      </div>
+    </section>
+
+    <section class="section final">
+      <div class="wrap final-inner">
+        <h2>Ready to play?</h2>
+        <p>Free and open source under Apache-2.0. Version {{version}}.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://modrinth.com/mod/openziti-mc" rel="noopener">Get it on
+            Modrinth</a>
+          <a class="btn btn-ghost" href="{{repoUrl}}/releases" rel="noopener">GitHub Releases</a>
+          <a class="btn btn-ghost" href="faq.html">Read the FAQ</a>
+        </div>
+      </div>
+    </section>

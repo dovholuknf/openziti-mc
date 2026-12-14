@@ -1,5 +1,11 @@
 # Hooking Minecraft's Netty stack: building a Fabric mod that routes MC over OpenZiti
 
+> **Note (2026-12-13).** This post tells the story of the first version, built on Minecraft 1.20.1 with
+> Architectury. Some details have changed since: the mod now uses plain Fabric Loom with one module per Minecraft
+> version (1.20 to 1.21.10), the server-side bind is done and closes the TCP listener, and there is a `zrok2` mode. The
+> current design is in [DESIGN.md](DESIGN.md); `zrok2` mode is in [ZROK2.md](ZROK2.md) and
+> [docs/blog-zrok2-control-plane.md](blog-zrok2-control-plane.md).
+
 A walkthrough of `ziti-minecraft` -- a Fabric mod that swaps Minecraft's TCP socket for an
 [OpenZiti](https://openziti.io) overlay channel. No port-forwarding, no public DNS, no
 relay. Friends join your world by service name; access is identity-based, enforced by the

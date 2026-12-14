@@ -1,0 +1,313 @@
+// Builds the OpenZiti MC website from the repo's markdown into a static folder.
+//
+// Usage: node scripts/build-site.mjs [--out _site] [--base-url https://owner.github.io/repo/] [--repo owner/repo]
+//
+// Called by scripts/build-site.sh, which installs the one dependency (marked) first. README.md and the markdown
+// files in docs/ are the source of every doc page; site/ holds the page template, the landing page, styles, script,
+// and images.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const siteSrc = path.join(root, "site");
+const { Marked } = createRequire(path.join(siteSrc, "package.json"))("marked");
+
+// ---- options ---------------------------------------------------------------------------------------------------
+
+function parseArgs(argv) {
+  const opts = { out: "_site", baseUrl: "", repo: "dovholuknf/openziti-mc", branch: "main" };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const next = () => {
+      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      return argv[++i];
+    };
+    if (a === "--out") opts.out = next();
+    else if (a === "--base-url") opts.baseUrl = next();
+    else if (a === "--repo") opts.repo = next();
+    else if (a === "--branch") opts.branch = next();
+    else throw new Error(`unknown option ${a}`);
+  }
+  if (opts.baseUrl && !opts.baseUrl.endsWith("/")) opts.baseUrl += "/";
+  return opts;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+const outDir = path.resolve(root, opts.out);
+const repoUrl = `https://github.com/${opts.repo}`;
+
+// ---- pages -----------------------------------------------------------------------------------------------------
+
+// Every markdown file that becomes a page. Links to any other repo file go to GitHub.
+const pages = [
+  { src: "docs/INSTALL.md", out: "install.html", nav: "Install" },
+  { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
+  { src: "docs/HOSTING.md", out: "hosting.html", nav: "Host" },
+  { src: "docs/SETUP.md", out: "setup.html" },
+  { src: "docs/TROUBLESHOOTING.md", out: "troubleshooting.html", nav: "Help" },
+  { src: "docs/FAQ.md", out: "faq.html", nav: "FAQ" },
+  { src: "docs/GAMES.md", out: "games.html", nav: "Other games" },
+  { src: "docs/DEVELOPING.md", out: "developing.html" },
+  { src: "docs/DESIGN.md", out: "design.html" },
+  { src: "docs/TODO.md", out: "roadmap.html" },
+  { src: "docs/BLOG.md", out: "blog.html" },
+];
+const pageBySrc = new Map(pages.map((p) => [p.src, p]));
+pageBySrc.set("README.md", { src: "README.md", out: "index.html" });
+
+// ---- helpers ---------------------------------------------------------------------------------------------------
+
+const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8").replace(/\r\n/g, "\n");
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// GitHub's heading anchor rule, so links like ZROK2.md#set-up keep working on the site.
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s/g, "-");
+}
+
+function stripTags(html) {
+  return html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
+// A link in a markdown file, relative to that file, becomes a site page link or a GitHub link.
+function rewriteHref(href, fromSrc) {
+  if (/^([a-z]+:|#|\/\/)/i.test(href)) return href;
+  const [p, hash = ""] = href.split("#");
+  const target = path.posix.normalize(path.posix.join(path.posix.dirname(fromSrc), p));
+  const page = pageBySrc.get(target);
+  if (page) return page.out + (hash ? `#${hash}` : "");
+  return `${repoUrl}/blob/${opts.branch}/${target}${hash ? `#${hash}` : ""}`;
+}
+
+// ---- markdown --------------------------------------------------------------------------------------------------
+
+function render(src) {
+  const md = read(src);
+  const headings = [];
+  let title = "";
+  let titleHtml = "";
+  const used = new Map();
+  const marked = new Marked({ gfm: true });
+  marked.use({
+    renderer: {
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens);
+        if (depth === 1 && !title) {
+          title = stripTags(inner);
+          titleHtml = inner.replace(/<a\b[^>]*>|<\/a>/g, "");
+          return ""; // the template shows the title in the page header
+        }
+        let id = slugify(stripTags(inner));
+        const n = used.get(id) || 0;
+        used.set(id, n + 1);
+        if (n) id = `${id}-${n}`;
+        if (depth === 2) headings.push({ id, html: inner.replace(/<a\b[^>]*>|<\/a>/g, "") });
+        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a>${inner}</h${depth}>\n`;
+      },
+      link({ href, title: t, tokens }) {
+        const text = this.parser.parseInline(tokens);
+        const h = rewriteHref(href, src);
+        const ext = /^https?:/.test(h) ? ' rel="noopener"' : "";
+        return `<a href="${escapeHtml(h)}"${t ? ` title="${escapeHtml(t)}"` : ""}${ext}>${text}</a>`;
+      },
+      code({ text, lang }) {
+        const label = lang ? `<span class="code-lang">${escapeHtml(lang)}</span>` : "";
+        return `<div class="code">${label}<pre><code${lang ? ` class="language-${escapeHtml(lang)}"` : ""}>${escapeHtml(text)}</code></pre></div>\n`;
+      },
+      blockquote({ tokens }) {
+        return `<aside class="note">${this.parser.parse(tokens)}</aside>\n`;
+      },
+    },
+  });
+  let html = marked.parse(md);
+  html = html.replace(/<table>/g, '<div class="table-wrap" tabindex="0"><table>').replace(/<\/table>/g, "</table></div>");
+  const firstPara = (md.split("\n\n").find((b) => b && !b.startsWith("#") && !b.startsWith(">") && !b.startsWith("|")
+    && !b.startsWith("```")) || "").replace(/\s+/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "");
+  return { html, title, titleHtml, headings, description: firstPara.slice(0, 200) };
+}
+
+// ---- facts from the build files --------------------------------------------------------------------------------
+
+// The Minecraft versions released: the union of every included module's release band (`mc_band` in its
+// gradle.properties), or the included modules themselves when no module has a band.
+function mcVersions() {
+  const modules = [...read("settings.gradle").matchAll(/^include\s+"mc-([^"]+)"/gm)].map((m) => m[1]);
+  const banded = new Set();
+  for (const mc of modules) {
+    const props = path.join(root, `mc-${mc}`, "gradle.properties");
+    if (!fs.existsSync(props)) continue;
+    const band = read(`mc-${mc}/gradle.properties`).match(/^mc_band=(.+)$/m);
+    if (band) band[1].split(",").map((v) => v.trim()).filter(Boolean).forEach((v) => banded.add(v));
+  }
+  if (!banded.size) return modules;
+  const key = (v) => v.split(".").map(Number);
+  return [...banded].sort((a, b) => {
+    const [x, y] = [key(a), key(b)];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    }
+    return 0;
+  });
+}
+
+function modVersion() {
+  const m = read("gradle.properties").match(/^mod_version=(.+)$/m);
+  return m ? m[1].trim() : "";
+}
+
+// The games table in docs/GAMES.md drives the landing page's game cards.
+function games() {
+  const rows = [];
+  const lines = read("docs/GAMES.md").split("\n").filter((l) => l.startsWith("|"));
+  for (const line of lines.slice(2)) {
+    const cells = line.split("|").slice(1, -1).map((c) => c.trim().replace(/`/g, ""));
+    rows.push({ game: cells[0], how: cells[1], prefix: cells[3] || "" });
+  }
+  return rows;
+}
+
+// ---- template --------------------------------------------------------------------------------------------------
+
+const template = fs.readFileSync(path.join(siteSrc, "template.html"), "utf8");
+
+// The stylesheet is inlined into every page, so no request blocks the first paint. Comments and indentation go.
+const css = fs.readFileSync(path.join(siteSrc, "style.css"), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s*/g, "\n").replace(/\n+/g, "\n").trim();
+
+function nav(current) {
+  const items = pages.filter((p) => p.nav)
+    .map((p) => `<li><a href="${p.out}"${p.out === current ? ' aria-current="page"' : ""}>${p.nav}</a></li>`);
+  return items.join("\n          ");
+}
+
+function fill(tpl, vars) {
+  return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => {
+    if (!(k in vars)) throw new Error(`template variable ${k} not set`);
+    return vars[k];
+  });
+}
+
+function pageHtml({ out, title, description, body, bodyClass }) {
+  return fill(template, {
+    // The 404 page is served at any missing path, so it needs absolute links to find its styles.
+    base: out === "404.html" && opts.baseUrl ? `<base href="${opts.baseUrl}">` : "",
+    title: escapeHtml(out === "index.html" ? title : `${title} | OpenZiti MC`),
+    description: escapeHtml(description),
+    canonical: opts.baseUrl ? `<link rel="canonical" href="${opts.baseUrl}${out === "index.html" ? "" : out}">` : "",
+    ogImage: opts.baseUrl ? `<meta property="og:image" content="${opts.baseUrl}img/og.jpg">` : "",
+    ogUrl: opts.baseUrl ? `<meta property="og:url" content="${opts.baseUrl}${out === "index.html" ? "" : out}">` : "",
+    nav: nav(out),
+    css,
+    body,
+    bodyClass,
+    repoUrl,
+    version: escapeHtml(modVersion()),
+    year: String(new Date().getUTCFullYear()),
+  });
+}
+
+function docBody(page, r) {
+  const toc = r.headings.length > 2
+    ? `<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol>${r.headings
+      .map((h) => `<li><a href="#${h.id}">${h.html}</a></li>`).join("")}</ol></nav>`
+    : "";
+  const edit = `${repoUrl}/blob/${opts.branch}/${page.src}`;
+  return `
+    <header class="page-head">
+      <div class="wrap">
+        <h1>${r.titleHtml || escapeHtml(r.title)}</h1>
+      </div>
+    </header>
+    <div class="wrap doc-layout${toc ? "" : " no-toc"}">
+      ${toc}
+      <article class="prose">
+        ${r.html}
+        <p class="edit"><a href="${edit}" rel="noopener">Edit ${escapeHtml(page.src)} on GitHub</a></p>
+      </article>
+    </div>`;
+}
+
+// ---- landing page ----------------------------------------------------------------------------------------------
+
+function versionRange(vs) {
+  return vs.length ? `${vs[0]} to ${vs[vs.length - 1]}` : "";
+}
+
+function landing() {
+  const vs = mcVersions();
+  const gameCards = games().map((g) => `
+          <li class="game">
+            <h3>${escapeHtml(g.game)}</h3>
+            <p>${escapeHtml(g.how)}</p>
+            ${g.prefix ? `<p class="token">${escapeHtml(g.prefix)}my-world</p>` : ""}
+          </li>`).join("");
+  const body = fill(fs.readFileSync(path.join(siteSrc, "index.html"), "utf8"), {
+    mcRange: escapeHtml(versionRange(vs)),
+    mcCount: String(vs.length),
+    games: gameCards,
+    version: escapeHtml(modVersion()),
+    repoUrl,
+  });
+  return pageHtml({
+    out: "index.html",
+    title: "OpenZiti MC: play Minecraft with friends, open no ports",
+    description: "A Fabric mod that carries Minecraft over OpenZiti. No port forwarding, no public IP. "
+      + "Friends join your world by name, and only the people you allow get in.",
+    body,
+    bodyClass: "home",
+  });
+}
+
+// ---- build -----------------------------------------------------------------------------------------------------
+
+function copyDir(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    const s = path.join(from, e.name);
+    const d = path.join(to, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+copyDir(path.join(siteSrc, "img"), path.join(outDir, "img"));
+copyDir(path.join(siteSrc, "fonts"), path.join(outDir, "fonts"));
+fs.copyFileSync(path.join(siteSrc, "site.js"), path.join(outDir, "site.js"));
+fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
+
+fs.writeFileSync(path.join(outDir, "index.html"), landing());
+for (const page of pages) {
+  const r = render(page.src);
+  fs.writeFileSync(path.join(outDir, page.out), pageHtml({
+    out: page.out, title: r.title, description: r.description, body: docBody(page, r), bodyClass: "doc",
+  }));
+}
+fs.writeFileSync(path.join(outDir, "404.html"), pageHtml({
+  out: "404.html",
+  title: "Page not found",
+  description: "This page does not exist.",
+  body: `<header class="page-head"><div class="wrap"><h1>Page not found</h1></div></header>
+    <div class="wrap prose"><p>That page does not exist. Try the <a href="./">home page</a> or the
+    <a href="install.html">install guide</a>.</p></div>`,
+  bodyClass: "doc",
+}));
+
+console.log(`Built ${pages.length + 2} pages into ${path.relative(root, outDir) || "."}`);

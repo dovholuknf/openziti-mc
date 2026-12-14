@@ -40,3 +40,7 @@ server-mc.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Website build
+_site/
+site/node_modules/
