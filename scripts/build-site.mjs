@@ -45,7 +45,7 @@ const repoUrl = `https://github.com/${opts.repo}`;
 const pages = [
   { src: "docs/INSTALL.md", out: "install.html", nav: "Install" },
   { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
-  { src: "docs/HOSTING.md", out: "hosting.html", nav: "Host" },
+  { src: "docs/HOSTING.md", out: "hosting.html", nav: "OpenZiti" },
   { src: "docs/SETUP.md", out: "setup.html" },
   { src: "docs/TROUBLESHOOTING.md", out: "troubleshooting.html", nav: "Help" },
   { src: "docs/FAQ.md", out: "faq.html", nav: "FAQ" },
@@ -97,6 +97,46 @@ function rewriteHref(href, fromSrc) {
 
 // ---- markdown --------------------------------------------------------------------------------------------------
 
+// <!-- issue-form --> ... <!-- /issue-form --> becomes a form that opens GitHub's new-issue page with the bug.yml
+// fields filled in. It is a plain GET form, so it needs no script and no GitHub token. GitHub shows the link inside.
+function issueForm(html) {
+  return html.replace(/<!-- issue-form -->[\s\S]*?<!-- \/issue-form -->/g, () => `<section class="issue-box" aria-labelledby="issue-title">
+<h2 id="issue-title" class="issue-title">Stuck? File a GitHub issue</h2>
+<p>Fill this in and GitHub opens with it. You add the log there: drag in <code>logs/openziti-mc.log</code>.</p>
+<form class="issue-form" action="${repoUrl}/issues/new" method="get" target="_blank" rel="noopener">
+<input type="hidden" name="template" value="bug.yml">
+<label class="wide">Title <input name="title" required placeholder="zrok join says Not allowed"></label>
+<label>Minecraft version <input name="mc-version" placeholder="1.21.11"></label>
+<label>Network <select name="network"><option>zrok, joining</option><option>zrok, hosting</option>
+<option>OpenZiti, joining</option><option>OpenZiti, hosting</option><option>Internet / LAN</option></select></label>
+<label class="wide">What happened <textarea name="what-happened" rows="4"
+placeholder="What you did, what you expected, and what Minecraft said on screen"></textarea></label>
+<button class="btn btn-primary" type="submit">Open the issue on GitHub</button>
+</form>
+</section>
+`);
+}
+
+// Between <!-- mode-cards --> and <!-- /mode-cards -->, each "### Name (Tag)" section becomes a card styled like the
+// landing page's "Two ways to play": zrok in blue, anything else in pink. GitHub shows the same markdown as headings.
+function modeCards(html) {
+  return html.replace(/<!-- mode-cards -->([\s\S]*?)<!-- \/mode-cards -->/g, (_, inner) => {
+    const cards = inner.split(/(?=<h3 )/).map((c) => c.trim()).filter(Boolean).map((chunk) => {
+      const m = chunk.match(/^<h3 id="([^"]+)">(?:<a class="anchor"[^>]*>#<\/a>)?([\s\S]*?)<\/h3>/);
+      if (!m) throw new Error("mode-cards: each section must start with a ### heading");
+      const [, id, heading] = m;
+      const t = heading.match(/^([\s\S]*?)\s*\(([^)]+)\)$/);
+      const name = t ? t[1] : heading;
+      const zrok = /zrok/i.test(name);
+      const tag = t ? `<p class="tag ${zrok ? "tag-blue" : "tag-pink"}">${t[2]}</p>` : "";
+      const body = chunk.slice(m[0].length).replace(/<ul>/g, '<ul class="ticks">');
+      return `<article class="card mode ${zrok ? "mode-zrok" : "mode-ziti"}" id="${id}">${tag}<h3>${name}</h3>${body}</article>`;
+    });
+    return `<div class="cards two">${cards.join("\n")}</div>\n`;
+  });
+}
+
+
 function render(src) {
   const md = read(src);
   const headings = [];
@@ -136,6 +176,8 @@ function render(src) {
     },
   });
   let html = marked.parse(md);
+  html = modeCards(html);
+  html = issueForm(html);
   html = html.replace(/<table>/g, '<div class="table-wrap" tabindex="0"><table>').replace(/<\/table>/g, "</table></div>");
   const firstPara = (md.split("\n\n").find((b) => b && !b.startsWith("#") && !b.startsWith(">") && !b.startsWith("|")
     && !b.startsWith("```")) || "").replace(/\s+/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "");
@@ -177,7 +219,8 @@ function games() {
   const lines = read("docs/GAMES.md").split("\n").filter((l) => l.startsWith("|"));
   for (const line of lines.slice(2)) {
     const cells = line.split("|").slice(1, -1).map((c) => c.trim().replace(/`/g, ""));
-    rows.push({ game: cells[0], how: cells[1], prefix: cells[3] || "" });
+    const status = cells[1].replace(/\*/g, "");
+    rows.push({ game: cells[0], status, how: cells[2], prefix: (cells[4] || "").split(" ")[0] });
   }
   return rows;
 }
@@ -253,6 +296,7 @@ function landing() {
   const vs = mcVersions();
   const gameCards = games().map((g) => `
           <li class="game">
+            ${g.status ? `<span class="soon">${escapeHtml(g.status)}</span>` : ""}
             <h3>${escapeHtml(g.game)}</h3>
             <p>${escapeHtml(g.how)}</p>
             ${g.prefix ? `<p class="token">${escapeHtml(g.prefix)}my-world</p>` : ""}

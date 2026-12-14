@@ -8,7 +8,7 @@ rental. Friends add your world by a name, and while it is hosted, the mod closes
 
 ## Two ways to play
 
-- **zrok**: use a [zrok](https://zrok.io) account. Paste your account token once, in the game. The mod calls the
+- **zrok**: use a [zrok account](https://myzrok.io/). Paste your account token once, in the game. The mod calls the
   `zrok2` API itself to host your world as a private share, such as `my-world`, and to let friends join it. No
   OpenZiti network to run and no extra program. Choose who can join: only the zrok account emails you list, or any
   zrok account that knows the name.

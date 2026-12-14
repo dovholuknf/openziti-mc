@@ -1,0 +1,38 @@
+name: Something is not working
+description: The mod does not load, a join or host fails, or something looks wrong.
+labels: [bug]
+body:
+  - type: input
+    id: mc-version
+    attributes:
+      label: Minecraft version
+      placeholder: "1.21.11"
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: OpenZiti MC version
+      description: The jar name, such as openziti-mc-0.5.0.mc1.20.5-1.21.11.jar.
+  - type: input
+    id: network
+    attributes:
+      label: Network
+      description: zrok, OpenZiti, or Internet / LAN. Say if you host or join.
+      placeholder: "zrok, joining"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Minecraft said on screen.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        logs/openziti-mc.log from your Minecraft folder. Drag the file here, or paste the lines around the error.
+        It does not hold your identity or zrok token, but check for email addresses you want to keep private.

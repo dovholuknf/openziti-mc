@@ -1,5 +1,11 @@
 # OpenZiti MC
 
+[![CI](https://github.com/dovholuknf/openziti-mc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dovholuknf/openziti-mc/actions/workflows/ci.yml)
+[![Website](https://github.com/dovholuknf/openziti-mc/actions/workflows/pages.yml/badge.svg?branch=main)](https://dovholuknf.github.io/openziti-mc/)
+[![Release](https://img.shields.io/github/v/release/dovholuknf/openziti-mc)](https://github.com/dovholuknf/openziti-mc/releases/latest)
+[![Modrinth downloads](https://img.shields.io/modrinth/dt/openziti-mc?logo=modrinth)](https://modrinth.com/mod/openziti-mc)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 Play with friends without port forwarding. Host and join worlds over OpenZiti or zrok.
 
 OpenZiti MC is a Fabric mod for Minecraft Java Edition. It sends the game's network traffic over
@@ -17,7 +23,7 @@ the mod closes Minecraft's normal network port, so there is nothing for stranger
 
 | | zrok | OpenZiti |
 | --- | --- | --- |
-| You need | a [zrok](https://zrok.io) account | your own OpenZiti network |
+| You need | a [zrok account](https://myzrok.io/) | your own OpenZiti network |
 | Setup | paste your zrok account token once, in the game | create a service, identities, and policies |
 | Host | **Open to LAN**, **Network: zrok**, a share name such as `my-world` | **Open to LAN**, **Network: OpenZiti**, an identity file and a service name |
 | Friends join with | **Add Server**, **Network: zrok**, the share name | **Add Server**, **Network: OpenZiti**, their identity file and the service name |
@@ -69,7 +75,7 @@ and later are in progress; see [TODO.md](docs/TODO.md). NeoForge and Forge are n
 - [DEVELOPING.md](docs/DEVELOPING.md): build from source, run a dev client and server, repo layout, releases.
 - [DESIGN.md](docs/DESIGN.md): how the mod hooks Minecraft's networking.
 - [BLOG.md](docs/BLOG.md): a walkthrough for mod developers.
-- [GAMES.md](docs/GAMES.md): the same idea for other games, in development.
+- [GAMES.md](docs/GAMES.md): the same idea for other games, coming soon.
 - [TODO.md](docs/TODO.md): planned work.
 
 ## License

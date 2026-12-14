@@ -95,7 +95,7 @@ latency; **Reconnect** on the pause menu joins again over a fresh connection, wh
 
 ## What about other games?
 
-The same approach is in development for other games: see [GAMES.md](GAMES.md).
+The same approach is coming soon for other games: see [GAMES.md](GAMES.md).
 
 ## What do the words mean?
 
