@@ -351,10 +351,15 @@ h1, h2, h3, h4 {
   list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
 }
 .game {
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px;
+  position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px;
   box-shadow: 4px 4px 0 #050806; transition: transform .12s ease, border-color .12s ease;
 }
 .game:hover { transform: translate(-2px, -2px); border-color: #4a5e51; }
+.game .soon {
+  position: absolute; top: -10px; right: 12px; transform: rotate(3deg); font: 700 .72rem var(--font);
+  letter-spacing: .06em; text-transform: uppercase; color: #1a1205; background: var(--amber);
+  border-radius: 999px; padding: 3px 10px; box-shadow: 2px 2px 0 #050806;
+}
 .game h3 { font-size: 1.08rem; margin-bottom: 6px; }
 .game p { margin: 0; color: var(--muted); font-size: .92rem; }
 .game .token {
@@ -435,6 +440,9 @@ h1, h2, h3, h4 {
 .prose h1 code, .prose h2 code, .prose h3 code, .page-head h1 code, .card h3 code { font-size: .85em; }
 .site-nav code, .btn code, .toc code, .footer-links code { background: none; border: 0; padding: 0; color: inherit; }
 .prose :not(pre) > code { overflow-wrap: anywhere; }
+.prose .cards { margin: 1.4em 0 1.8em; }
+.prose .mode h3 { margin: .3em 0 .5em; }
+.prose .mode .ticks { padding-left: 0; margin-bottom: 0; }
 .prose hr { border: 0; height: 2px; background: var(--line); margin: 2.5em 0; }
 .prose img { border-radius: var(--r); border: 1px solid var(--line); }
 
@@ -450,6 +458,23 @@ h1, h2, h3, h4 {
   border-radius: var(--r);
 }
 .note p { margin: .4em 0; }
+
+.issue-box {
+  margin: 0 0 2em; padding: 22px 24px; background: var(--panel); border: 1px solid var(--line);
+  border-top: 4px solid var(--amber); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.prose .issue-title { font-size: 1.5rem; margin: 0 0 .3em; padding: 0; }
+.issue-box > p { margin: 0 0 14px; }
+.issue-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.issue-form label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: .9rem; }
+.issue-form .wide { grid-column: 1 / -1; }
+.issue-form input, .issue-form select, .issue-form textarea {
+  font: inherit; font-weight: 400; color: var(--text); background: #0b100d; border: 1px solid var(--line);
+  border-radius: 3px; padding: 8px 10px;
+}
+.issue-form input:focus, .issue-form select:focus, .issue-form textarea:focus { outline: 2px solid var(--grass-2); }
+.issue-form .btn { justify-self: start; }
+@media (max-width: 640px) { .issue-form { grid-template-columns: 1fr; } }
 
 .table-wrap { overflow-x: auto; margin: 1.4em 0; border: 1px solid var(--line); border-radius: var(--r); }
 .table-wrap table { border-collapse: collapse; width: 100%; font-size: .94rem; }

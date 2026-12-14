@@ -10,13 +10,25 @@ too, but are not tested. With one of them, put the jars in that launcher's insta
 
 - Minecraft Java Edition. The launcher brings its own Java, so you do not need to install one.
 - The Minecraft version your friend plays on. Every player and the host must use the same version.
-- One of these, from your friend:
-  - **zrok**: the share name, such as `my-world`. You also need your own zrok account ([zrok.io](https://zrok.io)).
-    Send the host the email address of that account so they can let you in, unless their world is set to **Anyone
-    Can Join**.
-  - **OpenZiti**: the service name, such as `openziti-mc`, and an identity file that is allowed to dial it, either
-    an enrolled `.json` or a one-time `.jwt` token. Whoever runs the OpenZiti network makes it for you
-    ([SETUP.md](SETUP.md)).
+
+What else you need depends on the network your friend hosts on:
+
+<!-- mode-cards -->
+
+### zrok (Easiest)
+
+- The share name your friend gives you, such as `my-world`.
+- Your own zrok account. Sign up at [myzrok.io](https://myzrok.io/).
+- Send the host the email address of that account so they can let you in, unless their world is set to **Anyone
+  Can Join**.
+
+### OpenZiti (Full control)
+
+- The service name, such as `openziti-mc`.
+- An identity file that is allowed to dial it, either an enrolled `.json` or a one-time `.jwt` token.
+- Whoever runs the OpenZiti network makes the identity for you ([SETUP.md](SETUP.md)).
+
+<!-- /mode-cards -->
 
 ## Step 1: install Fabric Loader
 

@@ -11,7 +11,7 @@ friends you list can join.
 **You need:**
 
 - The mod installed: [INSTALL.md](INSTALL.md).
-- A zrok account, for you and for every friend who joins. Sign up at [zrok.io](https://zrok.io).
+- A zrok account, for you and for every friend who joins. Sign up at [myzrok.io](https://myzrok.io/).
 - Your zrok account token (see [Set up](#set-up)).
 
 ## Set up
@@ -19,8 +19,9 @@ friends you list can join.
 Each computer needs this once, for hosts and for players who join. The game asks for it the first time you pick
 **Network: zrok** on **Open to LAN** or **Add Server**: a **zrok Account Token** box shows up under the share name.
 
-1. Find your account token. Sign in to the zrok web console; the token is under **Account Token** on your account
-   page, and also in the `zrok2 enable <token>` command the console shows when you start. Treat it like a password.
+1. Find your account token. Sign in to the zrok web console at [myzrok.io](https://myzrok.io/); the token is under
+   **Account Token** on your account page, and also in the `zrok2 enable <token>` command the console shows when you
+   start. Treat it like a password.
 2. Paste it into the **zrok Account Token** box.
 3. On **Add Server**, the mod sets up zrok when you click **Done** and says **zrok is ready**, or **zrok setup
    failed** with the reason, such as a wrong token. On **Open to LAN**, it sets up zrok when you start the world.

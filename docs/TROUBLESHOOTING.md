@@ -1,5 +1,10 @@
 # Troubleshooting
 
+<!-- issue-form -->
+**Still stuck? [File a GitHub issue](https://github.com/dovholuknf/openziti-mc/issues/new?template=bug.yml)** with your
+Minecraft version, the network, what you see, and `logs/openziti-mc.log`.
+<!-- /issue-form -->
+
 Start with three things: what Minecraft says on screen, the status at the top of the mod's settings screen (**Mods**,
 **OpenZiti MC**, settings button), and the mod's log, `logs/openziti-mc.log` in your Minecraft folder. In a world,
 **F3** shows the connection ([below](#see-the-connection)).
