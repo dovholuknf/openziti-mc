@@ -1,4 +1,4 @@
-// OpenZiti MC website: the mobile menu button and copy buttons on code blocks. Everything works without it.
+// OpenZiti MC website: the mobile menu button, star counts, and copy buttons on code blocks. Everything works without it.
 (function () {
   "use strict";
 
@@ -50,6 +50,21 @@
       prefetch(e.target.closest && e.target.closest("a[href]"));
     }, { passive: true });
   }
+
+  // Star buttons on the landing page show the repo's star count. Without it, or if GitHub's API refuses (60 calls an
+  // hour per visitor), the button still works and shows no count.
+  document.querySelectorAll("[data-stars]").forEach(function (btn) {
+    var out = btn.querySelector(".star-count");
+    if (!out || !window.fetch) return;
+    fetch("https://api.github.com/repos/" + btn.getAttribute("data-stars"))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || typeof d.stargazers_count !== "number") return;
+        var n = d.stargazers_count;
+        out.textContent = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+      })
+      .catch(function () {});
+  });
 
   if (!navigator.clipboard) return;
   document.querySelectorAll(".code").forEach(function (block) {

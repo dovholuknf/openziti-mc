@@ -368,9 +368,22 @@ h1, h2, h3, h4 {
 
 .star-card { display: flex; flex-direction: column; gap: 10px; }
 .star-card p { margin: 0; }
-.star-card .stars { align-self: flex-start; margin-top: auto; }
-.star-card .btn { align-self: flex-start; }
-.sponsor { margin: 26px 0 0; color: var(--muted); max-width: 46em; }
+.star-card .btn { align-self: flex-start; margin-top: auto; }
+.btn-star { background: var(--amber); color: #1a1205; border-color: #ffe1a3; font-size: 1.02rem; }
+.btn-star:hover { background: #ffd57a; color: #1a1205; }
+.star-count:not(:empty) {
+  margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: rgba(26, 18, 5, .16); font-weight: 800;
+}
+.star-card .star-repo { margin: 0; font: .82rem var(--mono); color: var(--muted); }
+.sponsor {
+  position: relative; overflow: hidden; margin: 36px 0 0; padding: 30px 32px; display: grid;
+  grid-template-columns: minmax(0, 1fr) auto; gap: 18px 36px; align-items: center;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.sponsor::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--brand); }
+.sponsor h3 { font-size: 1.5rem; margin: 0 0 10px; }
+.sponsor p { margin: 0; color: #c2cec5; font-size: 1.06rem; max-width: 44em; }
+@media (max-width: 860px) { .sponsor { grid-template-columns: 1fr; } }
 
 /* ---- final call to action ------------------------------------------------------------------------------------- */
 
