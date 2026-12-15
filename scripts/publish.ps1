@@ -55,7 +55,8 @@
     "owner/name", e.g. dovholuknf/openziti-mc. Required when GitHubToken is set.
 
 .PARAMETER Changelog
-    Release notes body. Used for both Modrinth and GitHub Release.
+    Release notes body. Used for both Modrinth and GitHub Release. Default: the version's section of
+    docs/CHANGELOG.md (scripts/release-notes.ps1), followed by a SHA-256 table of the jars being uploaded.
 
 .PARAMETER VersionType
     "release", "beta", or "alpha". Modrinth metadata.
@@ -87,7 +88,7 @@ param(
     [string]                          $ModrinthProjectId = "",
     [string]                          $GitHubToken       = "",
     [string]                          $GitHubRepo        = "",
-    [string]                          $Changelog         = "See repository for release notes.",
+    [string]                          $Changelog         = "",
     [ValidateSet("release","beta","alpha")]
     [string]                          $VersionType       = "release"
 )
@@ -197,6 +198,15 @@ $targets = $targets | Sort-Object {
     # Pad to 4 parts so 1.21 sorts before 1.21.1.
     while ($parts.Count -lt 4) { $parts += -1 }
     [int64]($parts[0] * 1000000000 + $parts[1] * 1000000 + ($parts[2] + 1) * 1000 + ($parts[3] + 1))
+}
+
+if (-not $Changelog) {
+    $notesRepo = if ($GitHubRepo) { $GitHubRepo } else { "dovholuknf/openziti-mc" }
+    $notes = & (Join-Path $PSScriptRoot "release-notes.ps1") -Version $Version -GitHubRepo $notesRepo
+    $hashRows = foreach ($t in $targets) {
+        "| ``$($t.jarName)`` | ``$((Get-FileHash -Algorithm SHA256 $t.jarPath).Hash.ToLowerInvariant())`` |"
+    }
+    $Changelog = (@($notes, "", "### SHA-256 sums", "", "| Jar | SHA-256 |", "|---|---|") + $hashRows) -join "`n"
 }
 
 Write-Host ""
@@ -343,6 +353,12 @@ if ($GitHubToken) {
     }
 } else {
     Write-Host "GitHub Release skipped (no token)."
+}
+
+if (-not $ModrinthToken -and -not $GitHubToken) {
+    Write-Host ""
+    Write-Host "Release notes:"
+    Write-Host $Changelog
 }
 
 Write-Host ""

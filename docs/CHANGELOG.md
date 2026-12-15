@@ -54,12 +54,12 @@ Check a download with `sha256sum <file>` (Linux), `shasum -a 256 <file>` (macOS)
 
 | Jar | SHA-256 |
 |---|---|
-| `openziti-mc-0.5.0.mc1.20-1.20.4.jar` | `97af986d42322dacceb43d7323157fb67310ac3c65470474fcd7a742afac91ed` |
-| `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` | `8f9697f6ad3b2bbd4af116c9256b9cc93abe07ac140e96988fd98f6d38b18e84` |
-| `openziti-mc-0.5.0.mc26.1-26.1.2.jar` | `69e91fdf473ab6ae6c02b9689be17b31b7f668c3d5753d071be58bda88edea43` |
-| `openziti-mc-0.5.0.mc26.2.jar` | `bee9d08e1ca0338748fa205468666da260d0539d772a1f2b55b77c59eeb68a04` |
-| `openziti-mc-0.5.0.mc26.3.jar` | `06d8ddf65641bab82ff38a8f98939eb84210fdf55f627e86db8c7b0aa9031e72` |
-| `openziti-mc-0.5.0.mc26.4.jar` | `1cdb7aa516c19a9381b1f6704b69877617afcf54a975c951b1e5ee0d67de8db2` |
+| `openziti-mc-0.5.0.mc1.20-1.20.4.jar` | `b037f3c3976a59d83f576f2c60d7fcbf7179943594680312c2cfd3383b7afa80` |
+| `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` | `fed396aabf455066f66ef3ac8a9d3507a6cacd6782f0553030cdde5dc2a6d0d8` |
+| `openziti-mc-0.5.0.mc26.1-26.1.2.jar` | `5f1c0e2239b224eccbdb265df7826d017d17596ee1e50dfb16edeef2dcc31cf5` |
+| `openziti-mc-0.5.0.mc26.2.jar` | `c1bdd1857469573f38429663e0894143845508551fc9f6c423fa5a8f42e4949d` |
+| `openziti-mc-0.5.0.mc26.3.jar` | `50d4d1f135590a593563745925e77eedd79150a7034d84da158b5211730ad7d8` |
+| `openziti-mc-0.5.0.mc26.4.jar` | `d4ed806e0f957ce410d25353d8091b76ab60fba6b7c79136bede7cef01ae834c` |
 
 ### Upgrading from 0.4.x
 
