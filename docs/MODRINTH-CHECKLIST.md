@@ -1,5 +1,7 @@
 # Modrinth checklist: OpenZiti MC 0.5.0
 
+The pre-release audit. What the live page is set to now is in [MODRINTH-PAGE.md](MODRINTH-PAGE.md).
+
 Audit of everything Modrinth needs, as of 2026-12-13. Status is **ready**, **missing**, or **wrong**, with the fix.
 "Fixed" means this branch (`claude/usage-and-launch`) or `claude/usage-and-launch-modjson` already changed it.
 

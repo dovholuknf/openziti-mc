@@ -171,6 +171,10 @@ it measures. Details in [DESIGN.md](https://github.com/dovholuknf/openziti-mc/bl
 
 ## Credits
 
+- [OpenZiti](https://openziti.io): the open-source zero trust overlay network the mod hosts and joins over.
+- [zrok](https://zrok.io): sharing built on OpenZiti. Its free accounts let you host a world without running a
+  network of your own.
+- [NetFoundry](https://netfoundry.io): builds and maintains OpenZiti and zrok, and runs the hosted zrok service.
 - [openziti/ziti-sdk-jvm](https://github.com/openziti/ziti-sdk-jvm): its `ziti-netty` module made this a small mod.
 - [vgskye/e4mc-minecraft-architectury](https://github.com/vgskye/e4mc-minecraft-architectury): the Mixin shapes for
   `Connection` and `ServerConnectionListener`, and the placeholder `InetSocketAddress` pattern.
