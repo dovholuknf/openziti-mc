@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Speaker notes</title>
+<style>
+  body { font: 18px/1.55 system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px;
+    background: #111; color: #ddd; }
+  h1 { font-size: 28px; }
+  section { border-top: 1px solid #333; padding: 14px 0; }
+  h2 { font-size: 20px; margin: 0; color: #fff; }
+  h2 a { color: #f5b942; text-decoration: none; margin-right: 8px; }
+  .file { font: 13px monospace; color: #777; }
+  p { margin: 8px 0 0; }
+  .none { color: #e55; }
+</style></head><body>
+<h1>Speaker notes, 9 slides</h1>
+<p><a href="index.html" style="color:#f5b942">Full deck</a> &middot; <a href="slides.html" style="color:#f5b942">Slide list</a></p>
+<section><h2><a href="index.html#1">1</a> Run it on a server</h2><div class="file">001-run-it-on-a-server.html</div><p>A Fabric dedicated server, always on, reached over zrok or OpenZiti. No port forwarding: Minecraft&#39;s TCP port is never opened.</p></section>
+<section><h2><a href="index.html#2">2</a> What you need</h2><div class="file">002-what-you-need.html</div><p>zrok runs the private network for you; OpenZiti is your own network (SETUP.md). Java: 17 for 1.20 to 1.20.4, 21 for 1.20.5 to 1.21.11, 25 for 26.x.</p></section>
+<section><h2><a href="index.html#3">3</a> Make the service, identities and policies</h2><div class="file">003-make-the-service-identities-and-policies.html</div><p>Amber values are names you pick. A network from ziti edge quickstart already lets every identity and service use every router. Other networks also need an edge-router-policy and a service-edge-router-policy: see SETUP.md on the docs site. A new player later is one create identity command with the minecraft-clients attribute; no policy changes.</p></section>
+<section><h2><a href="index.html#4">4</a> Install the Fabric server</h2><div class="file">004-install-the-fabric-server.html</div><p>fabricmc.net/use/server builds the same URL: game version / loader version / installer version. On Windows, download the jar from the page, then open eula.txt and set eula=true instead of using sed. The same java line starts the server every time; put it in start.sh or start.bat if you like.</p></section>
+<section><h2><a href="index.html#5">5</a> Drop the jars in</h2><div class="file">005-drop-the-jars-in.html</div><p>OpenZiti MC: pick the jar whose band holds your Minecraft version, such as mc1.20.5-1.21.11. Cloth Config is a hard dependency in fabric.mod.json and is not bundled; the config loads through it at start. Mod Menu is not needed on a server.</p></section>
+<section><h2><a href="index.html#6">6</a> Start it once</h2><div class="file">006-start-it-once.html</div><p>The first start writes config/openziti.json with every default. Edit it with the server stopped. The file has a few more keys (zrok2Root, zrok2ApiEndpoint, zrok2RemakeShare, networkDebug, lanNetwork): leave them.</p></section>
+<section><h2><a href="index.html#7">7</a> openziti.json for OpenZiti</h2><div class="file">007-openziti-json-for-openziti.html</div><p>SETUP.md creates the service, the server identity and the policies. The identity holds a private key: readable only by the server&#39;s user. A config upgraded from 0.4.x has serverNetwork &quot;openziti&quot;.</p></section>
+<section><h2><a href="index.html#8">8</a> Restart and check the log</h2><div class="file">008-restart-and-check-the-log.html</div><p>Same lines in logs/openziti-mc.log. Leave online-mode=true: Minecraft still checks every account.</p></section>
+<section><h2><a href="index.html#9">9</a> That&#39;s it</h2><div class="file">009-thats-it.html</div><p>Point at the docs site for help.</p></section>
+</body></html>

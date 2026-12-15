@@ -337,6 +337,18 @@ copyDir(path.join(siteSrc, "fonts"), path.join(outDir, "fonts"));
 fs.copyFileSync(path.join(siteSrc, "site.js"), path.join(outDir, "site.js"));
 fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
 
+// The server slide decks, at slides/zrok/ and slides/openziti/. In the repo they reach the site's images and fonts
+// as ../../../../site/; on the site those sit two levels up.
+for (const deck of ["zrok", "openziti"]) {
+  const from = path.join(root, "docs", "slides", "server", deck);
+  const to = path.join(outDir, "slides", deck);
+  copyDir(path.join(from, "engine"), path.join(to, "engine"));
+  for (const f of ["index.html", "theme.css", "notes.html", "slides.html"]) {
+    const text = fs.readFileSync(path.join(from, f), "utf8");
+    fs.writeFileSync(path.join(to, f), text.replaceAll("../../../../site/", "../../"));
+  }
+}
+
 fs.writeFileSync(path.join(outDir, "index.html"), landing());
 for (const page of pages) {
   const r = render(page.src);

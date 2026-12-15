@@ -1,0 +1,16 @@
+<section class="top" data-title="Restart and check the log">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">5</span><h1>Restart, read the log</h1></div>
+  <div class="term green" data-title="logs/latest.log" style="font-size:25px"><span class="c">[ziti-warmup/INFO]:</span> zrok2 mode: environment qvtSZr9MG at ~/.zrok2 (api https://api-v2.zrok.io)
+<span class="c">[Server thread/INFO]:</span> <span class="hl">Binding Minecraft server to zrok service 'ozmc-my-server' (no TCP listener)</span>
+<span class="c">[Server thread/INFO]:</span> <span class="ok">Ziti listener bound on service 'ozmc-my-server'</span>
+<span class="c">[Server thread/INFO]:</span> Done (2.2s)! For help, type "help"</div>
+  <div class="row" style="gap:40px">
+    <div class="card"><h3 class="good">No port 25565</h3><p class="dim" style="font-size:30px">The TCP listener is never opened. Block every incoming connection.</p></div>
+    <div class="card"><h3>Fails closed</h3><p class="dim" style="font-size:30px">If the bind fails, nothing listens and the server stops with the reason.</p></div>
+  </div>
+  <aside class="notes"><ul>
+    <li>Same lines in logs/openziti-mc.log.</li>
+    <li>Leave online-mode=true: Minecraft still checks every account.</li>
+  </ul></aside>
+</section>

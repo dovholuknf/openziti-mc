@@ -1,0 +1,24 @@
+<section class="top" data-title="Install the Fabric server">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">1</span><h1>Install the Fabric server</h1></div>
+  <div class="row" style="align-items:flex-start">
+    <div class="term" data-title="terminal, in an empty folder. java, curl and sed must be on your PATH" style="flex:1;font-size:27px"><span class="c"># Java 21 for Minecraft 1.20.5 to 1.21.11 (17 or 25 for the other versions)</span>
+<span class="p">$</span> java -version
+<span class="c"># your link from https://fabricmc.net/use/server: <span class="ph">amber</span> = your versions</span>
+<span class="p">$</span> curl -o fabric-server.jar \
+    https://meta.fabricmc.net/v2/versions/loader/<span class="ph">1.21.11</span>/<span class="ph">0.20.1</span>/<span class="ph">1.1.2</span>/server/jar
+<span class="p">$</span> java -Xmx2G -jar fabric-server.jar nogui
+<span class="y">You need to agree to the EULA in order to run the server.</span>
+<span class="p">$</span> sed -i 's/eula=false/eula=<span class="ok">true</span>/' eula.txt</div>
+  </div>
+  <ul class="notes-list" style="flex-direction:row;gap:48px">
+    <li><span class="n">1</span><span>Pick your <b>Minecraft version</b> and the newest loader</span></li>
+    <li><span class="n">2</span><span>First run downloads Minecraft, then stops</span></li>
+    <li><span class="n">3</span><span>Accept the <b>EULA</b> in <code>eula.txt</code><br><small>Windows: open it, set <code>eula=true</code></small></span></li>
+  </ul>
+  <aside class="notes"><ul>
+    <li>fabricmc.net/use/server builds the same URL: game version / loader version / installer version.</li>
+    <li>On Windows, download the jar from the page, then open eula.txt and set eula=true instead of using sed.</li>
+    <li>The same java line starts the server every time; put it in start.sh or start.bat if you like.</li>
+  </ul></aside>
+</section>

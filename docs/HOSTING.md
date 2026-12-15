@@ -84,6 +84,9 @@ through; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md#see-the-connection).
 
 ## A dedicated server
 
+New to Fabric servers? The [OpenZiti server slides](https://dovholuknf.github.io/openziti-mc/slides/openziti/) walk
+through it from an empty folder.
+
 A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices from its own
 `config/openziti.json`. Put the mod and Fabric API in the server's `mods` folder (Cloth Config too, which the mod
 requires), and the bind identity at `config/openziti/identity.json` under the server folder. Start the server once to

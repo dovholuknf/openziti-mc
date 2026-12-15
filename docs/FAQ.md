@@ -80,7 +80,10 @@ it in `config/openziti.json` and removes it from there once the environment exis
 ## Is there a dedicated server?
 
 Any Fabric server with the mod can host, on either network; see [HOSTING.md](HOSTING.md#a-dedicated-server) and
-[ZROK2.md](ZROK2.md#a-dedicated-server). You don't need one: **Open to LAN** in a normal game hosts too.
+[ZROK2.md](ZROK2.md#a-dedicated-server), or the step-by-step slides for
+[zrok](https://dovholuknf.github.io/openziti-mc/slides/zrok/) and
+[OpenZiti](https://dovholuknf.github.io/openziti-mc/slides/openziti/). You don't need one: **Open to LAN** in a
+normal game hosts too.
 
 ## Does it work with NeoForge, Forge, or Bedrock?
 
