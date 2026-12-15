@@ -1,0 +1,28 @@
+<section class="top" data-title="Drop the jars in">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">2</span><h1>Drop the jars in</h1></div>
+  <div class="banner">Match your Minecraft version: on each page, filter by your version and Fabric.</div>
+  <div class="row" style="gap:70px;align-items:flex-start;margin-top:10px">
+    <div style="flex:.95;display:flex;flex-direction:column;gap:30px">
+      <p class="lede">Put <b>three jars</b> in the server's <code>mods</code> folder.</p>
+      <ul class="notes-list">
+        <li><span class="n">1</span><span class="mono">modrinth.com/mod/openziti-mc</span></li>
+        <li><span class="n">2</span><span class="mono">modrinth.com/mod/fabric-api</span></li>
+        <li><span class="n">3</span><span class="mono">modrinth.com/mod/cloth-config</span></li>
+      </ul>
+      <div class="callout"><strong>Cloth Config too.</strong> The server will not start without it.</div>
+    </div>
+    <div class="card tree" style="flex:1.05">
+      <div class="path mono">mc-server/</div>
+      <div class="dir mono">mods/</div>
+      <div class="jar oz-jar"><span class="ic"></span><span class="nm">openziti-mc-<span class="s">&lt;version&gt;</span><br>.mc<span class="s">&lt;band&gt;</span>.jar</span><span class="tg new">the mod</span></div>
+      <div class="jar fa"><span class="ic"></span><span class="nm">fabric-api-<span class="s">&lt;version&gt;</span><br>+<span class="s">&lt;minecraft&gt;</span>.jar</span><span class="tg req">required</span></div>
+      <div class="jar cc"><span class="ic"></span><span class="nm">cloth-config-<span class="s">&lt;version&gt;</span><br>-fabric.jar</span><span class="tg req">required</span></div>
+    </div>
+  </div>
+  <aside class="notes"><ul>
+    <li>OpenZiti MC: pick the jar whose band holds your Minecraft version, such as mc1.20.5-1.21.11.</li>
+    <li>Cloth Config is a hard dependency in fabric.mod.json and is not bundled; the config loads through it at start.</li>
+    <li>Mod Menu is not needed on a server.</li>
+  </ul></aside>
+</section>

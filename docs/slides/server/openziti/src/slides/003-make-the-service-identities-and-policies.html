@@ -1,0 +1,21 @@
+<section class="top" data-title="Make the service, identities and policies">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <h1>Service, identities, policies</h1>
+  <div class="term" data-title="terminal, logged in with ziti edge login" style="font-size:25px"><span class="c"># the server, and one identity per player</span>
+<span class="p">$</span> ziti edge create identity <span class="ph">server-mc</span> --role-attributes minecraft-server -o <span class="ph">server-mc</span>.jwt
+<span class="p">$</span> ziti edge create identity <span class="ph">alex</span> --role-attributes minecraft-clients -o <span class="ph">alex</span>.jwt
+<span class="c"># the service players type</span>
+<span class="p">$</span> ziti edge create service <span class="ph">openziti-mc</span>
+<span class="c"># the server may Bind it, players may Dial it</span>
+<span class="p">$</span> ziti edge create service-policy mc-bind Bind \
+    --service-roles '@<span class="ph">openziti-mc</span>' --identity-roles '#minecraft-server'
+<span class="p">$</span> ziti edge create service-policy mc-dial Dial \
+    --service-roles '@<span class="ph">openziti-mc</span>' --identity-roles '#minecraft-clients'</div>
+  <p class="dim" style="font-size:30px">Copy <code>server-mc.jwt</code> to the server. Send each player their own <code>.jwt</code>.</p>
+  <aside class="notes"><ul>
+    <li>Amber values are names you pick.</li>
+    <li>A network from ziti edge quickstart already lets every identity and service use every router. Other networks
+      also need an edge-router-policy and a service-edge-router-policy: see SETUP.md on the docs site.</li>
+    <li>A new player later is one create identity command with the minecraft-clients attribute; no policy changes.</li>
+  </ul></aside>
+</section>

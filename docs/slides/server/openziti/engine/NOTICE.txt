@@ -1,0 +1,2 @@
+engine.js, engine.css and the build scripts come from github.com/dovholuknf/flower-city-ai-2026 (deck/), Apache-2.0.
+Changes here: the scripts read src/slides with a forward slash, so they run under pwsh on Linux and macOS.

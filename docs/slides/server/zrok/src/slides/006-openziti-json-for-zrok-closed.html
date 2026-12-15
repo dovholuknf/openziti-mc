@@ -1,0 +1,26 @@
+<section class="top" data-title="openziti.json for zrok, closed">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">4</span><h1>openziti.json: zrok</h1><span class="zrok" style="margin-top:-26px"><i></i>closed</span></div>
+  <div class="row" style="align-items:flex-start;gap:60px">
+    <div class="term green" data-title="config/openziti.json" style="flex:1.25"><span class="c">{</span>
+  <span class="k">"serverEnabled"</span>: <span class="b">true</span>,
+  <span class="k">"zrok2Mode"</span>: <span class="b">true</span>,
+  <span class="k">"zrok2AccountToken"</span>: <span class="s blur">"aB3xK9mQ2pL7"</span>,
+  <span class="k">"zrok2ShareName"</span>: <span class="s">"my-server"</span>,
+  <span class="k">"zrok2ShareOpen"</span>: <span class="b">false</span>,
+  <span class="k">"zrok2AccessGrants"</span>: [<span class="s">"alex@example.com"</span>,
+                        <span class="s">"sam@example.com"</span>]
+<span class="c">}</span></div>
+    <ul class="notes-list" style="flex:.75">
+      <li><span class="n">1</span><span><b>Host</b>, on zrok</span></li>
+      <li><span class="n">2</span><span>Your <b>zrok Enable Token</b>, first start only. The mod enables <code>~/.zrok2</code> and empties this key</span></li>
+      <li><span class="n">3</span><span><b>The name</b> your friends will type. It must be free: the mod makes it a reserved share</span></li>
+      <li><span class="n">4</span><span><b>Closed</b>: only you and these zrok emails</span></li>
+    </ul>
+  </div>
+  <aside class="notes"><ul>
+    <li>zrok2ShareName: lowercase letters, digits, dashes, up to 27. Blank makes up a random name and saves it.</li>
+    <li>The grant list is synced to the share on every start.</li>
+    <li>Leave the other keys as the mod wrote them.</li>
+  </ul></aside>
+</section>

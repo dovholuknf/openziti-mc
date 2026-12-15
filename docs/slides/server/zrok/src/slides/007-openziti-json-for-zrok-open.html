@@ -1,0 +1,23 @@
+<section class="top" data-title="openziti.json for zrok, open">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">4</span><h1>openziti.json: zrok</h1><span class="zrok" style="margin-top:-26px"><i></i>open</span></div>
+  <div class="row" style="align-items:flex-start;gap:60px">
+    <div class="term green" data-title="config/openziti.json" style="flex:1.1"><span class="c">{</span>
+  <span class="k">"serverEnabled"</span>: <span class="b">true</span>,
+  <span class="k">"zrok2Mode"</span>: <span class="b">true</span>,
+  <span class="k">"zrok2ShareName"</span>: <span class="s">"my-server"</span>,
+  <span class="hl"><span class="k">"zrok2ShareOpen"</span>: <span class="b">true</span></span>,
+  <span class="k">"zrok2AccessGrants"</span>: []
+<span class="c">}</span></div>
+    <div style="flex:.9;display:flex;flex-direction:column;gap:30px">
+      <p class="lede"><b>Open</b>: any zrok account that knows <code>my-server</code> can join. No email list.</p>
+      <div class="callout"><strong>Switching an existing share?</strong> zrok cannot change open or closed in place. Set
+        <code>"zrok2RemakeShare": true</code> once: the mod remakes the share and sets it back to <code>false</code>.</div>
+    </div>
+  </div>
+  <aside class="notes"><ul>
+    <li>The token is gone from this file after the first start, so it is not shown.</li>
+    <li>Without zrok2RemakeShare a mismatch stops hosting with an error that says what to do.</li>
+    <li>Remaking drops every player's access; their mod makes a new one on the next join.</li>
+  </ul></aside>
+</section>

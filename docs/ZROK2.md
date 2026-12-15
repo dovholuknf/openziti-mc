@@ -115,6 +115,9 @@ name. The token must start with `ozmc-`, and the share must be a private `tcpTun
 
 ## A dedicated server
 
+New to Fabric servers? The [zrok server slides](https://dovholuknf.github.io/openziti-mc/slides/zrok/) walk through
+it from an empty folder.
+
 A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices from its own
 `config/openziti.json`:
 

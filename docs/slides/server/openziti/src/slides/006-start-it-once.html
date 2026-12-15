@@ -1,0 +1,29 @@
+<section class="top" data-title="Start it once">
+  <div class="brandmark"><img src="../../../../site/img/logo.webp" alt="">OpenZiti MC</div>
+  <div class="head"><span class="step">3</span><h1>Start it once, then stop</h1></div>
+  <div class="row" style="align-items:flex-start">
+    <div class="term" data-title="server console" style="flex:.9;font-size:27px"><span class="p">$</span> java -Xmx2G -jar fabric-server.jar nogui
+<span class="c">[main/INFO]:</span> ziti-minecraft init: OpenZiti
+  identity config/openziti/identity.json ...
+<span class="c">[Server thread/INFO]:</span> <span class="ok">Done (2.4s)!</span>
+<span class="p">&gt;</span> stop</div>
+    <div class="term" data-title="config/openziti.json, as written" style="flex:1.1;font-size:26px"><span class="c">{</span>
+  <span class="k">"identityPath"</span>: <span class="s">"config/openziti/identity.json"</span>,
+  <span class="k">"serverEnabled"</span>: <span class="b">false</span>,
+  <span class="k">"serviceName"</span>: <span class="s">"openziti-mc"</span>,
+  <span class="k">"zrok2Mode"</span>: <span class="b">false</span>,
+  <span class="k">"serverNetwork"</span>: <span class="s">""</span>,
+  <span class="k">"zrok2AccountToken"</span>: <span class="s">""</span>,
+  <span class="k">"zrok2ShareName"</span>: <span class="s">""</span>,
+  <span class="k">"zrok2ShareOpen"</span>: <span class="b">false</span>,
+  <span class="k">"zrok2AccessGrants"</span>: [],
+  <span class="c">...</span>
+<span class="c">}</span></div>
+  </div>
+  <p class="dim" style="font-size:32px">Still a plain TCP server: the mod hosts nothing until <code>serverEnabled</code> is <code>true</code>.</p>
+  <p class="dim why">Why: this first start writes <code>config/openziti.json</code> with every key. The mod reads it only at start, so stop the server to edit it.</p>
+  <aside class="notes"><ul>
+    <li>The first start writes config/openziti.json with every default. Edit it with the server stopped.</li>
+    <li>The file has a few more keys (zrok2Root, zrok2ApiEndpoint, zrok2RemakeShare, networkDebug, lanNetwork): leave them.</li>
+  </ul></aside>
+</section>
