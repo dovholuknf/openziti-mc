@@ -6,9 +6,10 @@
 .DESCRIPTION
     Self-contained release pipeline. Two modes:
 
-      1. **Local mode** (default): builds every active `mc-X.Y.Z` module via
-         `./gradlew build`, then enumerates the produced jars under
-         `mc-*/build/libs/openziti-mc-<Version>.mc*.jar`.
+      1. **Local mode** (default): builds every release module (an `mc-X.Y.Z`
+         module whose gradle.properties sets `mc_band`, see
+         scripts/list-modules.ps1 -Release), then enumerates the produced jars
+         under their `build/libs/openziti-mc-<Version>.mc<band>.jar`.
 
       2. **Artifacts mode** (`-ArtifactsDir <dir>`): skips the build and
          enumerates jars under that directory (recursively). Used by the
@@ -17,12 +18,14 @@
          artifacts into one dir and runs publish.ps1 over it.
 
     Both modes converge on the same upload flow:
-      - one Modrinth version per MC target, tagged with that single MC version
+      - one Modrinth version per jar, tagged with every MC version the jar
+        covers (fabric.mod.json custom "openziti:game_versions" in the jar)
       - one GitHub Release with every jar attached
 
-    Adding a new MC version requires only an `include "mc-X.Y.Z"` line in
-    settings.gradle plus the module dir; publish.ps1 discovers it from the
-    filesystem and no longer needs a hardcoded list.
+    One jar covers a band of Minecraft versions, e.g.
+    openziti-mc-0.5.0.mc1.20-1.20.4.jar. Releasing for one more Minecraft
+    version means adding it to a band module's mc_band (after
+    scripts/compat-test.ps1 passes on it) or adding a new band module.
 
 .PARAMETER Version
     Semantic version for this release, e.g. "0.3.3". Must match
@@ -31,8 +34,8 @@
 .PARAMETER ArtifactsDir
     Optional directory containing pre-built jars (matrix-build flow). When
     set, skips the local gradle build and scans this dir recursively for
-    `openziti-mc-<Version>.mc*.jar` files (the -dev-shadow and -sources jars
-    are ignored).
+    `openziti-mc-<Version>.mc<band>.jar` files (the -dev-shadow and -sources
+    jars are ignored).
 
 .PARAMETER SkipBuild
     Local mode only: skip `./gradlew build` even though no ArtifactsDir was
@@ -109,15 +112,18 @@ if ($gradleVersion -ne $Version) {
 # 2. Build (local mode only).
 # -------------------------------------------------------------------------
 
+$releaseModules = @(& (Join-Path $PSScriptRoot "list-modules.ps1") -Release | ConvertFrom-Json)
 if (-not $ArtifactsDir -and -not $SkipBuild) {
-    Write-Host "Building every active mc-* module via ./gradlew build ..."
-    & ./gradlew build --no-daemon
+    $tasks = $releaseModules | ForEach-Object { ":mc-${_}:build" }
+    Write-Host "Building the release modules: $($tasks -join ' ') ..."
+    & ./gradlew @tasks --no-daemon --configure-on-demand
     if ($LASTEXITCODE -ne 0) { throw "Gradle build failed (exit $LASTEXITCODE)." }
 }
 
 # -------------------------------------------------------------------------
-# 3. Discover jars and infer the MC target from each filename.
-#    Naming convention: openziti-mc-<Version>.mc<MC>.jar
+# 3. Discover jars. Naming: openziti-mc-<Version>.mc<first>-<last>.jar for a
+#    band, openziti-mc-<Version>.mc<MC>.jar for a single version. The versions
+#    a jar covers come from its own fabric.mod.json.
 # -------------------------------------------------------------------------
 
 if ($ArtifactsDir) {
@@ -127,28 +133,56 @@ if ($ArtifactsDir) {
     $jarRoot = (Resolve-Path $ArtifactsDir).Path
     Write-Host "Using pre-built jars from $jarRoot"
 } else {
-    $jarRoot = Join-Path $repoRoot "."
-    Write-Host "Discovering jars under mc-*/build/libs/ ..."
+    $jarRoot = @($releaseModules | ForEach-Object { Join-Path $repoRoot "mc-$_/build/libs" })
+    Write-Host "Discovering jars under the release modules' build/libs ..."
 }
 
-# Match openziti-mc-<exact version>.mc<MC>.jar where <MC> is strictly
-# digits-and-dots. Rejects Loom's intermediate -dev.jar, -dev-shadow.jar,
-# and -sources.jar variants because their classifier follows the MC version
-# with a literal "-" which the pattern doesn't allow.
+# Match openziti-mc-<exact version>.mc<MC>[-<MC>].jar where each <MC> is
+# strictly digits-and-dots. Rejects Loom's -dev-shadow.jar and -sources.jar
+# variants: their classifier is not digits-and-dots.
 $verEscaped = [regex]::Escape($Version)
-$jarRegex   = "^openziti-mc-$verEscaped\.mc(\d+(?:\.\d+)*)\.jar$"
+$jarRegex   = "^openziti-mc-$verEscaped\.mc(\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?)\.jar$"
+
+# The Minecraft versions a jar is for: fabric.mod.json custom "openziti:game_versions".
+function Get-GameVersions([string]$JarPath, [string]$Tag) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+    try {
+        $entry = $zip.GetEntry("fabric.mod.json")
+        $reader = New-Object System.IO.StreamReader($entry.Open())
+        $json = $reader.ReadToEnd() | ConvertFrom-Json
+        $reader.Dispose()
+    } finally {
+        $zip.Dispose()
+    }
+    $listed = $null
+    if ($json.custom) { $listed = $json.custom.'openziti:game_versions' }
+    if ($listed) { return @("$listed".Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    if ($Tag -match '-') { throw "$JarPath is named for a band but lists no openziti:game_versions." }
+    return @($Tag)
+}
 
 $targets = New-Object System.Collections.ArrayList
-$allJars = Get-ChildItem -Path $jarRoot -Filter "openziti-mc-*.jar" -Recurse -File
+$allJars = Get-ChildItem -Path $jarRoot -Filter "openziti-mc-*.jar" -Recurse -File -ErrorAction SilentlyContinue
 foreach ($jar in $allJars) {
     if ($jar.Name -match $jarRegex) {
         $mc = $matches[1]
         [void]$targets.Add([PSCustomObject]@{
-            mc      = $mc
-            jarPath = $jar.FullName
-            jarName = $jar.Name
-            jarSize = $jar.Length
+            mc           = $mc
+            gameVersions = @(Get-GameVersions $jar.FullName $mc)
+            jarPath      = $jar.FullName
+            jarName      = $jar.Name
+            jarSize      = $jar.Length
         })
+    }
+}
+
+# A Minecraft version in two jars would leave players (and the installer) two jars to pick from.
+$seen = @{}
+foreach ($t in $targets) {
+    foreach ($v in $t.gameVersions) {
+        if ($seen.ContainsKey($v)) { throw "Minecraft $v is in both $($seen[$v]) and $($t.jarName)." }
+        $seen[$v] = $t.jarName
     }
 }
 
@@ -159,7 +193,7 @@ if ($targets.Count -eq 0) {
 # Sort MC versions naturally (so "1.20" < "1.20.1" < "1.21" etc.) by
 # splitting each version into its dotted components and comparing as ints.
 $targets = $targets | Sort-Object {
-    $parts = $_.mc.Split('.') | ForEach-Object { [int]$_ }
+    $parts = $_.gameVersions[0].Split('.') | ForEach-Object { [int]$_ }
     # Pad to 4 parts so 1.21 sorts before 1.21.1.
     while ($parts.Count -lt 4) { $parts += -1 }
     [int64]($parts[0] * 1000000000 + $parts[1] * 1000000 + ($parts[2] + 1) * 1000 + ($parts[3] + 1))
@@ -168,11 +202,11 @@ $targets = $targets | Sort-Object {
 Write-Host ""
 Write-Host "Targets to publish ($($targets.Count)):"
 foreach ($t in $targets) {
-    Write-Host ("  {0,-10}  {1,7:F2} MB  {2}" -f $t.mc, ($t.jarSize / 1MB), $t.jarName)
+    Write-Host ("  {0,-16}  {1,7:F2} MB  {2}  ({3})" -f $t.mc, ($t.jarSize / 1MB), $t.jarName, ($t.gameVersions -join ", "))
 }
 
 # -------------------------------------------------------------------------
-# 4. Modrinth uploads -- one version per MC target.
+# 4. Modrinth uploads -- one version per jar, tagged with all its MC versions.
 # -------------------------------------------------------------------------
 
 if ($ModrinthToken) {
@@ -205,10 +239,12 @@ if ($ModrinthToken) {
             version_number = $modrinthVersion
             version_type   = $VersionType
             loaders        = @("fabric")
-            game_versions  = @($t.mc)
+            game_versions  = @($t.gameVersions)
             featured       = $false
             dependencies   = @(
                 @{ project_id = "P7dR8mSH"; dependency_type = "required" }   # Fabric API
+                @{ project_id = "9s6osm5g"; dependency_type = "required" }   # Cloth Config
+                @{ project_id = "mOgUt4GM"; dependency_type = "optional" }   # Mod Menu
             )
             project_id     = $resolvedProjectId
             file_parts     = @("file_0")

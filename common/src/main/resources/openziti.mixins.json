@@ -1,13 +1,18 @@
 {
   "required": true,
   "package": "org.openziti.minecraft.mixin",
+  "plugin": "org.openziti.minecraft.OptionalMixinsPlugin",
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "mixins": [
-    "ServerConnectionListenerMixin"
+    "PublishCommandMixin",
+    "ServerConnectionListenerMixin",
+    "ZitiChannelConfigMixin",
+    "ZitiSocketChannelMixin"
   ],
   "client": [
     "ConnectionMixin",
+    "IntegratedServerAccessor",
     "ServerNameResolverMixin"
   ],
   "injectors": {

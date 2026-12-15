@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenZiti MC Modrinth page preview</title>
+<style>
+  /* An approximation of Modrinth's dark project page, for reviewing the description before uploading it. */
+  :root { --bg: #16181c; --raised: #26292f; --line: #33363d; --text: #b0bac5; --head: #ecf9fb; --brand: #1bd96a;
+    --link: #4f9cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .note { background: #3a2f12; color: #ffd98a; text-align: center; padding: 8px 16px; font-size: 14px; }
+  .top { max-width: 1280px; margin: 0 auto; padding: 24px 24px 0; display: flex; gap: 20px; align-items: center; }
+  .top img { width: 96px; height: 96px; border-radius: 16px; image-rendering: pixelated; }
+  .top h1 { margin: 0; color: var(--head); font-size: 28px; }
+  .top p { margin: 4px 0 0; }
+  .tags span { display: inline-block; background: var(--raised); border-radius: 999px; padding: 2px 10px;
+    font-size: 13px; margin: 8px 6px 0 0; }
+  .dl { margin-left: auto; background: var(--brand); color: #000; font-weight: 700; border-radius: 12px;
+    padding: 10px 20px; }
+  .tabs { max-width: 1280px; margin: 16px auto 0; padding: 0 24px; display: flex; gap: 6px; }
+  .tabs span { padding: 6px 14px; border-radius: 999px; font-weight: 600; }
+  .tabs .on { background: var(--raised); color: var(--brand); }
+  .page { max-width: 1280px; margin: 16px auto 48px; padding: 0 24px; display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+  .card { background: var(--raised); border-radius: 16px; padding: 24px; min-width: 0; }
+  .side .card { margin-bottom: 16px; font-size: 14px; }
+  .side h3 { margin: 0 0 8px; color: var(--head); font-size: 16px; }
+  .md h1, .md h2, .md h3 { color: var(--head); line-height: 1.25; }
+  .md h2 { font-size: 22px; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .md a { color: var(--link); text-decoration: none; }
+  .md a:hover { text-decoration: underline; }
+  .md strong, .md b { color: var(--head); }
+  .md img { max-width: 100%; height: auto; border-radius: 8px; }
+  .md hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+  .md code { background: #1e2026; padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+  .md table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 14px; }
+  .md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .md details { background: #1e2026; border-radius: 12px; padding: 10px 16px; margin: 12px 0; }
+  .md summary { cursor: pointer; color: var(--text); }
+  @media (max-width: 900px) { .page { grid-template-columns: 1fr; } .dl { display: none; } }
+</style>
+</head>
+<body>
+<div class="note">Preview only: an approximation of how Modrinth shows modrinth-description.md. Built by
+  banners/build-preview.mjs.</div>
+<div class="top">
+  <img src="modrinth-logo.png" alt="">
+  <div>
+    <h1>OpenZiti MC</h1>
+    <p>Play with friends without port forwarding. Host and join worlds over OpenZiti or zrok.</p>
+    <div class="tags"><span>Fabric</span><span>Social</span><span>Utility</span><span>Client and server</span></div>
+  </div>
+  <span class="dl">Download</span>
+</div>
+<div class="tabs"><span class="on">Description</span><span>Gallery</span><span>Changelog</span><span>Versions</span></div>
+<div class="page">
+  <main class="card md">
+<p align="center">
+  <img src="banners/hero.png"
+    alt="OpenZiti MC: play together, open nothing. Host and join worlds over zrok or OpenZiti." width="100%">
+</p>
+
+<p align="center"><b>Host and join Minecraft worlds over zrok or OpenZiti.<br>No port forwarding. No public IP. Nothing opened.</b></p>
+
+<p align="center">
+  <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/QUICKSTART.md">Quick start</a> &middot;
+  <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/ZROK2.md#host-a-world">Host with zrok</a> &middot;
+  <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/HOSTING.md">Host with OpenZiti</a> &middot;
+  <a href="https://dovholuknf.github.io/openziti-mc/">Website</a>
+</p>
+
+<p>Your world stays on your computer. Friends reach it by a <strong>name</strong> like <code>my-world</code>, never by an IP and a port.
+Minecraft&#39;s game port is never opened, so there is nothing for scanners to find and nothing to set up on your router.</p>
+<hr>
+<h2>Host from Open to LAN</h2>
+<p align="center"><img src="banners/feature-host.png"
+  alt="Open to LAN with Network set to zrok, the share name my-world, and Only These Emails listing two friends" width="100%"></p>
+
+<p>Click <strong>Open to LAN</strong>, flip <strong>Network</strong> to <strong>zrok</strong>, name your world, click <strong>Start</strong>. Let in only the zrok accounts
+you list, or anyone who knows the name. Paste your <a href="https://myzrok.io/">zrok</a> token once and the mod does the rest:
+no extra program to install.</p>
+<h2>Friends join by name</h2>
+<p align="center"><img src="banners/feature-join.png"
+  alt="Edit Server Info with Network set to zrok and the share name my-world" width="100%"></p>
+
+<p><strong>Multiplayer</strong>, <strong>Add Server</strong>, the same <strong>Network</strong> button, and the name you sent them. That&#39;s it.</p>
+<h2>Feels like any other server</h2>
+<p align="center"><img src="banners/feature-play.png"
+  alt="The multiplayer list showing a zrok world online with its player count and ping" width="100%"></p>
+
+<p>It sits in your server list with its MOTD, player count and ping. <strong>F3</strong> shows the network you are on,
+<strong>Reconnect</strong> on the pause menu rejoins over a fresh connection, and your normal servers keep working.</p>
+<h2>Nothing opened, nothing to find</h2>
+<p align="center"><img src="banners/no-open-ports.png"
+  alt="Diagram: your world and your friend both dial out to zrok or OpenZiti; port 25565 stays closed" width="100%"></p>
+
+<p>Both sides dial <strong>out</strong>. The world is bound to the network in place of Minecraft&#39;s TCP listener, so it is not on any
+port, not even for a moment. If the network can&#39;t be reached, nothing listens: it fails closed. Minecraft still checks
+every player&#39;s Microsoft account.</p>
+<h2>Bring your own OpenZiti network</h2>
+<p align="center"><img src="banners/feature-openziti.png"
+  alt="Open to LAN with Network set to OpenZiti, an identity file, and the service name openziti-mc" width="100%"></p>
+
+<p>Already run <a href="https://openziti.io">OpenZiti</a>? Pick an identity file (a <code>.json</code>, or a <code>.jwt</code> the mod enrolls for you),
+type a service name, and host. A dedicated Fabric server works too.</p>
+<hr>
+<h2>Start in three steps</h2>
+<p align="center"><img src="banners/three-steps.png"
+  alt="1 Install OpenZiti MC, Fabric API and Cloth Config. 2 Host: Open to LAN, Network zrok, Start. 3 Join: Add Server, zrok, my-world." width="100%"></p>
+
+<ol>
+<li><strong>Install</strong> OpenZiti MC with <strong>Fabric API</strong> and <strong>Cloth Config</strong>, and grab a free <a href="https://myzrok.io/">zrok account</a>.</li>
+<li><strong>Host</strong>: open a world, <strong>Open to LAN</strong>, <strong>Network: zrok</strong>, name it, <strong>Start</strong>.</li>
+<li><strong>Join</strong>: your friends click <strong>Add Server</strong>, pick <strong>zrok</strong>, and type the name.</li>
+</ol>
+<p>Full walkthroughs: <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/QUICKSTART.md">Quick start</a> &middot;
+<a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/HOSTING.md">Hosting</a> &middot;
+<a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/ZROK2.md">zrok</a> &middot;
+<a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/USAGE.md">Every feature</a> &middot;
+<a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/TROUBLESHOOTING.md">Troubleshooting</a></p>
+<h2>Requirements</h2>
+<ul>
+<li><strong>Required:</strong> <a href="https://modrinth.com/mod/fabric-api">Fabric API</a> and <a href="https://modrinth.com/mod/cloth-config">Cloth Config</a>,
+on every client and on a dedicated server.</li>
+<li><strong>Optional:</strong> <a href="https://modrinth.com/mod/modmenu">Mod Menu</a>, which adds the button that opens the settings.</li>
+<li>Minecraft Java Edition <strong>1.20 to 1.21.11</strong> or <strong>26.1 to 26.4</strong>, with Fabric Loader. One file covers 1.20 to 1.20.4,
+another 1.20.5 to 1.21.11; on 26.x there is one file for 26.1 to 26.1.2 and one each for 26.2, 26.3 and 26.4.</li>
+<li>On 26.x, host from the pause menu&#39;s <strong>Host on OpenZiti / zrok...</strong> button (26.x has no network choice on Open to
+LAN), and use the Cloth Config built for your 26.x version.</li>
+<li>A zrok account, or an OpenZiti network. Every player needs the mod, on the same Minecraft version as the host.</li>
+</ul>
+<details>
+<summary><b>Works with</b> Sodium, Lithium, Iris, Essential, ViaFabricPlus, Simple Voice Chat and more</summary>
+
+<p>Tested by hosting and joining a world over zrok with both mods installed (Minecraft 1.21.11):</p>
+<ul>
+<li>Fabric API, Mod Menu</li>
+<li>Krypton</li>
+<li>ViaFabricPlus</li>
+<li>Essential (its own friend-hosting feature was not tested)</li>
+<li>e4mc: while openziti-mc hosts a world on the overlay, it stops e4mc from also publishing that world on a public
+e4mc address. With openziti-mc not hosting, e4mc works as usual.</li>
+<li>A performance pack together: Sodium, Lithium, C2ME, FerriteCore, EntityCulling, ImmediatelyFast, Dynamic FPS</li>
+</ul>
+<p>Also loads cleanly beside Iris, Distant Horizons, Xaero&#39;s Minimap and World Map, BadOptimizations, Debugify, RRLS,
+FancyMenu, Packet Fixer, Simple Voice Chat and LuckPerms (1.21.11). World Host hosts and joins over zrok on 1.21.5.</p>
+<p>The full table is in <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/COMPATIBILITY.md">COMPATIBILITY.md</a>.</p>
+</details>
+
+<details>
+<summary><b>zrok free plan limits</b> and what the mod tells you when you hit one</summary>
+
+<p>zrok (myzrok.io, the hosted service) limits what a free account can do. The numbers below are from
+<a href="https://zrok.io/pricing/">https://zrok.io/pricing/</a> and the zrok documentation; zrok can change them, and a self-hosted zrok sets its own.</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Free plan</th>
+<th>When you hit it, the mod says</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Environments (one per computer you set up)</td>
+<td>25</td>
+<td>&quot;your account is at its environment limit&quot;: delete an old environment in the zrok web console</td>
+</tr>
+<tr>
+<td>Shares (the mod makes one, named by <code>zrok2ShareName</code>, and reuses it for every world)</td>
+<td>50</td>
+<td>&quot;your account is at its share limit&quot;: delete shares you no longer use (<code>zrok2 delete share</code>)</td>
+</tr>
+<tr>
+<td>Private accesses (a friend joining a share)</td>
+<td>50</td>
+<td>&quot;this share already has the most private accesses it allows&quot;: each account removes its own old accesses (<code>zrok2 delete access</code>), so the host cannot do it for friends</td>
+</tr>
+<tr>
+<td>Data per rolling 24 hours</td>
+<td>5 GB</td>
+<td>&quot;over its data limit for the last 24 hours&quot;: zrok switches your shares off until usage drops; wait</td>
+</tr>
+<tr>
+<td>Request rate</td>
+<td>not published for private shares</td>
+<td>&quot;zrok is rate limiting requests&quot;: try again after the time shown</td>
+</tr>
+</tbody></table>
+<p>A friend joining someone else&#39;s share cannot be told apart from a wrong name: zrok answers 404 for both, and for a
+host-side limit, and the mod can only say &quot;not found, or the host is over a limit&quot;. The specific messages appear for
+limits on your own account and your own shares.</p>
+<p>How the mod knows: zrok does not send a readable error for most limits. It answers HTTP 401 (environment, share
+or data limit) or 404 (access limit or data limit) with an empty body, and 503 with a Retry-After header for rate
+limiting. The mod asks zrok a second question to tell a limit from a wrong account token or a missing share, then
+shows the message above. The mod makes one share (the name in <code>zrok2ShareName</code>) and one access per share you join.
+If you change the name, the old share stays in your account until you delete it.</p>
+</details>
+
+<details>
+<summary><b>Network use and privacy</b>: no telemetry, ever</summary>
+
+<p>The mod connects only to the OpenZiti network or zrok account you set up, and only at these times:</p>
+<ul>
+<li><strong>Game start</strong>: if an OpenZiti identity or a zrok environment is already set up, it logs in so the first join is
+quick. It also removes zrok accesses a previous run left behind.</li>
+<li><strong>Saving a zrok token</strong> on a screen: it enables your zrok environment.</li>
+<li><strong>Joining or hosting</strong> over OpenZiti or zrok, and <strong>server-list pings</strong> of OpenZiti entries and of zrok entries
+you have joined. A ping can create a zrok access when the host has remade the share.</li>
+<li><strong>Game exit</strong>, and the next start after a crash: it removes the zrok accesses it made.</li>
+</ul>
+<p>Where it connects:</p>
+<ul>
+<li><strong>OpenZiti</strong>: the controller and edge routers named in the identity file you choose.</li>
+<li><strong>zrok</strong>: the zrok API (<code>https://api-v2.zrok.io</code> unless you set another) to enable your environment, create the
+share and accesses, remove accesses, and update the share&#39;s list of allowed emails. Then zrok&#39;s routers for the game
+traffic.</li>
+</ul>
+<p>Nothing is sent anywhere else, and there is no telemetry. Your zrok account token is stored in <code>~/.zrok2</code>, where the
+<code>zrok2</code> CLI keeps it, not in the mod&#39;s config. Plain Internet / LAN servers are untouched.</p>
+</details>
+
+<details>
+<summary><b>Limitations and how it works</b></summary>
+
+<ul>
+<li>Fabric only. NeoForge, Forge, and Bedrock are not supported.</li>
+<li>Every player needs the mod, on the same Minecraft version as the host.</li>
+<li>The OpenZiti SDK is bundled, so each jar is about 30 MB.</li>
+</ul>
+<p>Two Mixins hook Minecraft&#39;s Netty <code>Bootstrap</code> and <code>ServerBootstrap</code> and swap in the OpenZiti SDK&#39;s channel; a third
+skips DNS for OpenZiti names. The game&#39;s packets are untouched. The SDK picks the edge router with the lowest latency
+it measures. Details in <a href="https://github.com/dovholuknf/openziti-mc/blob/main/docs/DESIGN.md">DESIGN.md</a>.</p>
+</details>
+
+<h2>Credits</h2>
+<ul>
+<li><a href="https://github.com/openziti/ziti-sdk-jvm">openziti/ziti-sdk-jvm</a>: its <code>ziti-netty</code> module made this a small mod.</li>
+<li><a href="https://github.com/vgskye/e4mc-minecraft-architectury">vgskye/e4mc-minecraft-architectury</a>: the Mixin shapes for
+<code>Connection</code> and <code>ServerConnectionListener</code>, and the placeholder <code>InetSocketAddress</code> pattern.</li>
+</ul>
+<p>Apache-2.0. Source at <a href="https://github.com/dovholuknf/openziti-mc">github.com/dovholuknf/openziti-mc</a>.</p>
+
+  </main>
+  <aside class="side">
+    <div class="card"><h3>Compatibility</h3>Minecraft: Java Edition<br>1.20 to 1.21.11, 26.1 to 26.4<br>
+      Platforms: Fabric</div>
+    <div class="card"><h3>Links</h3>Source &middot; Issues &middot; Website</div>
+  </aside>
+</div>
+</body>
+</html>

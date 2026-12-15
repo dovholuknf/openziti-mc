@@ -1,0 +1,111 @@
+# Changelog
+
+## 0.5.0
+
+How-to for every feature: [USAGE.md](USAGE.md).
+
+**New**
+
+- **zrok.** Host and join worlds over [zrok](https://zrok.io) with a free account. Paste your zrok enable token once, in
+  the game; the mod calls the `zrok2` API itself, so there is no extra program and no OpenZiti network to run. Your
+  world is a reserved private share, such as `my-world`, that stays the same every time you host.
+- **Network button** on **Open to LAN** (LAN, OpenZiti, zrok) and on **Add Server** / **Edit Server Info** (Internet /
+  LAN, OpenZiti, zrok). Each server entry remembers its network and its OpenZiti identity file.
+- **Who can join a zrok world**: only the zrok account emails you list (default), or any zrok account that knows the
+  name. The game asks before a change that drops friends. The list manages the emails this Minecraft folder granted;
+  grants made elsewhere (the CLI, the web console) stay until you remove them there.
+- **Choose an identity file** on the screens, or drop it on the window. A `.jwt` is enrolled for you.
+- **F3** shows the network, the entry router and its latency when joining, and the routers your world is reachable
+  on when hosting.
+- **Reconnect** on the pause menu, to join the same server again over a new connection.
+- **Router pick**: the game measures the edge routers that answer within a short window and uses the lowest-latency
+  one, instead of the first to answer.
+- **Network Debug** setting: logs router choice and latency. Takes effect without a restart.
+- The server list does not ping a zrok share until you join it, so opening the list makes no new zrok access. After
+  a join it pings over the access the join made; if the host remade the share since, the ping replaces that access.
+- A failed join to a service nobody hosts says "Nobody is hosting this server right now."
+- **Simple Voice Chat** works over OpenZiti and zrok: voice goes through the same service or share as the game, with
+  no extra port, service or policy.
+- **Works with e4mc**: while the mod hosts a world on OpenZiti or zrok, e4mc does not also publish it on a public
+  address. Other mods tested together are listed in [COMPATIBILITY.md](COMPATIBILITY.md).
+- **Upgrading from 0.4.x happens on its own**: see [below](#upgrading-from-04x).
+
+**Changed**
+
+- One jar per band of Minecraft versions instead of one per version: `mc1.20-1.20.4` (Java 17),
+  `mc1.20.5-1.21.11` (Java 21), and for Minecraft 26.x (Java 25) `mc26.1-26.1.2`, `mc26.2`, `mc26.3` and `mc26.4`.
+  Every version in a band is tested with that jar.
+- Minecraft 26.1 to 26.4 are supported. On 26.x a world is hosted from the pause menu's **Host on OpenZiti /
+  zrok...** button, and the jars use the upstream OpenZiti SDK (no router pick by latency).
+- Minecraft 1.20.5 to 1.21.11 use OpenZiti Java SDK 0.36.0, which logs in to OpenZiti v2 controllers.
+- Hosting fails closed: if the OpenZiti or zrok listener cannot bind, the normal port is closed too and the error is
+  shown, instead of leaving the world open on TCP. The world is never on a TCP port while it is hosted on OpenZiti or
+  zrok, not even while the bind runs.
+- Netty is no longer bundled; the mod uses the Netty Minecraft ships.
+- The libraries bundled in the jar, such as kotlinx.coroutines and jjwt (`io.jsonwebtoken`), are relocated under the
+  mod's own package, so they no longer clash with other mods' copies of them (Essential, ViaFabricPlus).
+
+**Needs**: Fabric Loader, Fabric API, Cloth Config. Mod Menu is optional (it opens the settings screen).
+
+### SHA-256 sums
+
+Check a download with `sha256sum <file>` (Linux), `shasum -a 256 <file>` (macOS) or
+`Get-FileHash <file>` (Windows PowerShell).
+
+| Jar | SHA-256 |
+|---|---|
+| `openziti-mc-0.5.0.mc1.20-1.20.4.jar` | `97af986d42322dacceb43d7323157fb67310ac3c65470474fcd7a742afac91ed` |
+| `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` | `8f9697f6ad3b2bbd4af116c9256b9cc93abe07ac140e96988fd98f6d38b18e84` |
+| `openziti-mc-0.5.0.mc26.1-26.1.2.jar` | `69e91fdf473ab6ae6c02b9689be17b31b7f668c3d5753d071be58bda88edea43` |
+| `openziti-mc-0.5.0.mc26.2.jar` | `bee9d08e1ca0338748fa205468666da260d0539d772a1f2b55b77c59eeb68a04` |
+| `openziti-mc-0.5.0.mc26.3.jar` | `06d8ddf65641bab82ff38a8f98939eb84210fdf55f627e86db8c7b0aa9031e72` |
+| `openziti-mc-0.5.0.mc26.4.jar` | `1cdb7aa516c19a9381b1f6704b69877617afcf54a975c951b1e5ee0d67de8db2` |
+
+### Upgrading from 0.4.x
+
+Swap the 0.4.x jar for the 0.5.0 jar and start the game or server. You don't need to change anything. On the first start,
+0.5.0 finds the 0.4.x files, copies them untouched to `config/openziti/backup-0.4.x-<date>-<time>/`, and then
+upgrades them:
+
+| 0.4.x file | what 0.5.0 does |
+|---|---|
+| `config/openziti.json` (`identityPath`, `serverEnabled`, `serviceName`) | Keeps all three values and writes the file again with the 0.5.0 settings. A client with `serverEnabled` on gets `lanNetwork=openziti`, so Open to LAN opens on OpenZiti as it did in 0.4.x, and `serverNetwork=openziti`, so a dedicated server keeps hosting on OpenZiti. |
+| the identity `.json` that `identityPath` names (default `config/openziti/identity.json`) | Backed up, then used as it is. It is never edited or moved. |
+| `servers.dat` (client) | Backed up, then each entry that 0.4.x dialed over OpenZiti is marked as an OpenZiti server: one whose host (the address without a `:port`) is a bare service name with no dot. Hidden Direct Connect entries are included. Every other key in the file is written back unchanged, and `servers.dat_old` is not touched. An entry that isn't marked would be guessed as Internet, or as zrok once zrok is on. The host is read as Minecraft reads it, so `play。example。net` (full-width dots) counts as a DNS name. An install upgraded by an early 0.5.0 build that left its server list for later is marked on the next start. |
+
+0.4.x had no zrok support, so a 0.4.x install has no zrok files to upgrade. 0.5.0 uses a zrok2 environment from the
+zrok2 CLI (`~/.zrok2`) as it is.
+
+`config/openziti/upgrade.json` records what was upgraded and where the backup is. Once it says `"state": "done"`,
+later starts do nothing. Right after the backup, before any file is changed, it is written with `"state": "upgrading"`
+and the backup's path. If a start stops part way, the next start finishes the upgrade and reuses that backup. Two
+games started together from one folder take turns: the second waits for the first to finish. A backup is first copied into a `.partial-` folder and
+renamed only when complete, so a backup folder always holds every file. The copies can be read only by your user
+account, because the identity holds a private key. The upgraded config is written whole, into a new file that then
+replaces the old one, before the game loads it and again after. Every later save of the config, including the one
+Cloth Config makes when the game starts, works the same way, so a game killed mid-save never leaves it empty. The
+upgrade is recorded as done only once the final save has worked. A game that started while another was still
+upgrading the same folder (past a 60-second wait) doesn't write the config during that start.
+If a start stops while the config is being written, the next start puts the 0.4.x config back from the backup and
+upgrades it again. A new install gets the marker and no backup.
+
+`logs/latest.log` and `logs/openziti-mc.log` show each step on lines that start with `[upgrade]`. On a client, a toast
+on the title screen names the backup folder, and the first world you join shows a chat line listing what was upgraded.
+
+To go back to 0.4.x, copy the files from the backup folder over the upgraded ones and put the 0.4.x jar back. If you
+later start 0.5.0 again, it sees the 0.4.x config, takes a new backup, and upgrades the files again.
+
+Pre-release 0.5.0 builds recorded the friends allowed on a zrok share under the bare share token. 0.5.0 records them
+under the environment and the token. A bare row doesn't say which share it was set on: another environment may have
+reused the token, and a friend in it may hold a grant you made with the zrok2 CLI. So 0.5.0 leaves those friends
+alone, as it does grants made outside the mod. It doesn't add them, remove them, or count them as the mod's. When you
+host that share, the log says how many friends the row holds and how to remove one
+(`zrok2 modify share <token> --remove-access-grant <email>`). The row is dropped once the mod creates a share with that
+token. A friend the mod itself allowed and you took off the list loses their grant, so they can't make a new access.
+An access they already made can still dial until the share is remade. The chat line when you host and the settings screen say so. Removing those
+accesses is a zrok2 change still to come.
+
+The friend list of a closed share is brought up to date from `zrok2-ledger.json`, which only one game in a folder can
+own. A second game started from the same folder doesn't host a closed share while the first is running: it says to
+close the other game, and then it hosts. The game takes the ledger before it reads the share, and keeps it. When it
+takes the ledger over from a game that has exited, it first files that game's accesses for clean-up, so none is lost. The ledger can be read only by your user account.

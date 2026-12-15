@@ -1,0 +1,292 @@
+// Shared build for every mc-<version> module. The root build.gradle applies this to each mc-* subproject, so a module
+// directory holds only gradle.properties (its per-version pins). Common Java and resources, including the
+// fabric.mod.json template, live under /common and are pulled into each module's main source set; Loom compiles the
+// same code against that module's Minecraft jar, producing a jar targeted at exactly that version.
+
+// Minecraft 26.1+ ships unobfuscated: no mappings, no remapping. Those modules set mc_unobfuscated=true and get
+// Loom's non-remapping plugin; everything older uses the remapping plugin with official Mojang mappings.
+def unobfuscated = (project.findProperty("mc_unobfuscated") ?: "false").toBoolean()
+
+apply plugin: unobfuscated ? "net.fabricmc.fabric-loom" : "net.fabricmc.fabric-loom-remap"
+apply plugin: "com.gradleup.shadow"
+
+def mcVersion = project.property("mc_version") as String
+def javaVersion = project.property("java_version") as int
+// Mod dependencies go on modImplementation when Loom remaps them, plain implementation when it does not.
+def modDeps = unobfuscated ? "implementation" : "modImplementation"
+
+// Ziti SDK: the 0.36.0 and 0.28.1 bands use our patched builds (local-maven/, see DESIGN.md "Patched Ziti SDK"). Pass
+// -PupstreamZiti to build against the upstream release instead. 26.x stays upstream.
+def zitiVersion = project.property("ziti_version") as String
+if (!mcVersion.startsWith("26") && !project.hasProperty("upstreamZiti")) {
+    if (zitiVersion == "0.36.0") zitiVersion = project.property("ziti_patched_version") as String
+    else if (zitiVersion == "0.28.1") zitiVersion = project.property("ziti_patched_version_j17") as String
+}
+
+base {
+    archivesName = "openziti-mc"
+}
+
+// Use "." rather than "+" to separate the MC tag: GitHub Releases sanitize "+" in asset filenames, so the local
+// artifact would diverge from the released one. Sticking to "." keeps the same filename across local builds, GitHub
+// Releases, and Modrinth.
+//
+// A release module lists the Minecraft versions its one jar covers in gradle.properties "mc_band" (oldest first,
+// every one tested with scripts/compat-test.ps1). Its jar is then named for the band, e.g. openziti-mc-0.5.0.mc1.20-1.20.4.jar,
+// fabric.mod.json requires ">=first <=last", and the list goes in fabric.mod.json custom "openziti:game_versions"
+// (comma-separated, so the template stays valid JSON) for scripts/publish.ps1. A module without mc_band targets its
+// "minecraft_range" if it names one, or else only its own version ("~<version>").
+def mcBand = ((project.findProperty("mc_band") ?: "") as String).split(",").collect { it.trim() }.findAll { it }
+// A band of one version is tagged with that version alone (openziti-mc-0.5.0.mc26.4.jar).
+def mcTag = mcBand.size() > 1 ? "${mcBand.first()}-${mcBand.last()}" : (mcBand ? mcBand.first() : mcVersion)
+// A module without mc_band may still name its range in "minecraft_range" (26.1.1 and 26.1.2, built only as checks).
+def mcRange = mcBand ? ">=${mcBand.first()} <=${mcBand.last()}"
+    : (project.findProperty("minecraft_range") ?: "~${mcVersion}").toString()
+def gameVersions = mcBand ?: [mcVersion]
+version = "${rootProject.mod_version}.mc${mcTag}"
+group = rootProject.mod_group
+
+def compatDirs = (project.findProperty("compat") ?: "").split(",").collect { it.trim() }.findAll { it }
+// "common_exclude": files under common/src/main/{java,resources} this module replaces from a compat dir (26.x). Such a
+// module compiles a filtered copy of the common source, since a sourceSet exclude would drop the replacement too.
+def commonExclude = (project.findProperty("common_exclude") ?: "").split(",").collect { it.trim() }.findAll { it }
+def commonJava = rootProject.file("common/src/main/java")
+def commonResources = rootProject.file("common/src/main/resources")
+if (commonExclude) {
+    def filtered = { String kind, File source ->
+        tasks.register("commonSource${kind.capitalize()}", Sync) {
+            from(source) { exclude commonExclude }
+            into layout.buildDirectory.dir("common-src/${kind}")
+        }
+    }
+    def javaCopy = filtered("java", commonJava)
+    def resourcesCopy = filtered("resources", commonResources)
+    commonJava = files(javaCopy.map { it.destinationDir }).builtBy(javaCopy)
+    commonResources = files(resourcesCopy.map { it.destinationDir }).builtBy(resourcesCopy)
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir commonJava
+            // Version-specific pieces: common/src/compat/<name>/java, named in gradle.properties "compat".
+            compatDirs.each {
+                srcDir "${rootDir}/common/src/compat/${it}/java"
+            }
+        }
+        resources {
+            srcDir commonResources
+            // A compat dir may carry resources too (26.x: its own screen mixin list).
+            compatDirs.each {
+                def r = rootProject.file("common/src/compat/${it}/resources")
+                if (r.isDirectory()) srcDir r
+            }
+        }
+    }
+    test {
+        java {
+            srcDir "${rootDir}/common/src/test/java"
+        }
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(javaVersion)
+    }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = javaVersion
+}
+
+repositories {
+    maven {
+        url rootProject.file("local-maven")
+        content { includeVersionByRegex("org.openziti", "(ziti|ziti-netty|edge-api)", ".*-ozmc\\..*") }
+    }
+    mavenCentral()
+    maven { url "https://maven.fabricmc.net/" }
+    maven { url "https://maven.shedaniel.me/" }
+    maven { url "https://maven.terraformersmc.com/releases" }
+    // ModMenu pulls placeholder-api transitively from Nucleoid for 1.20.2+.
+    maven { url "https://maven.nucleoid.xyz/" }
+    // Simple Voice Chat's plugin API (compile only; the mod uses it when Simple Voice Chat is installed).
+    maven {
+        url "https://maven.maxhenkel.de/repository/public"
+        content { includeGroup "de.maxhenkel.voicechat" }
+    }
+}
+
+loom {
+    runs {
+        client {
+            client()
+            ideConfigGenerated true
+            runDir "../run"
+        }
+        server {
+            server()
+            ideConfigGenerated true
+            runDir "../run-server"
+        }
+    }
+}
+
+configurations {
+    // Bundled into the final production jar via Shadow (Ziti SDK + transitive deps).
+    shadowBundle {
+        canBeResolved = true
+        canBeConsumed = false
+        // Minecraft ships Netty and ziti-netty runs on it. A bundled copy (ziti-netty pulls 4.2) overrides
+        // Minecraft's: singleplayer worlds stop loading on 4.1 versions, and a bundled 4.1 breaks 1.21.11's server.
+        exclude group: "io.netty"
+        // 26.x ships JNA (5.17.0 on 26.1-26.3, 5.19.1 on 26.4). A second, bundled copy crashed 26.3 clients natively
+        // at startup in 3 of 8 boots (0 of 4 without it). The SDK's libsodium binding uses the game's.
+        if (unobfuscated) exclude group: "net.java.dev.jna"
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    if (!unobfuscated) {
+        mappings loom.officialMojangMappings()
+    }
+
+    add modDeps, "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    add modDeps, "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    add modDeps, "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}"
+    add modDeps, "com.terraformersmc:modmenu:${modmenu_version}"
+
+    implementation "org.openziti:ziti:${zitiVersion}"
+    // Without its Netty, so dev runs and compiles use the Netty this Minecraft ships, as the released jar does.
+    implementation("org.openziti:ziti-netty:${zitiVersion}") {
+        exclude group: "io.netty"
+    }
+    // The SDK brings lazysodium at runtime only; CachedSodiumLoader compiles against its oldest
+    // version used here (0.28.1 has 5.1.4, 0.36.0 has 5.2.0) and runs on whichever the SDK brings.
+    compileOnly "com.goterl:lazysodium-java:5.1.4"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+
+    // The oldest API with the socket events (Java 8 bytecode); Simple Voice Chat supplies it at runtime.
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${rootProject.voicechat_api_version}"
+    shadowBundle "org.openziti:ziti:${zitiVersion}"
+    shadowBundle "org.openziti:ziti-netty:${zitiVersion}"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+processResources {
+    def expandProps = [
+        mod_id              : rootProject.mod_id,
+        mod_name            : rootProject.mod_name,
+        mod_version         : rootProject.mod_version,
+        mod_author          : rootProject.mod_author,
+        mod_description     : rootProject.mod_description,
+        mod_group           : rootProject.mod_group,
+        minecraft_range     : mcRange,
+        game_versions       : gameVersions.join(","),
+        java_version        : javaVersion,
+        // Minimum versions written into fabric.mod.json "depends" / "recommends".
+        min_fabric_loader   : project.property("min_fabric_loader"),
+        min_cloth_config    : project.property("min_cloth_config"),
+        min_modmenu         : project.property("min_modmenu"),
+    ]
+    inputs.properties expandProps
+    filesMatching("fabric.mod.json") {
+        expand expandProps
+    }
+}
+
+jar {
+    from(rootProject.file("LICENSE")) {
+        rename { "${it}_${rootProject.mod_id}" }
+    }
+}
+
+shadowJar {
+    configurations = [project.configurations.shadowBundle]
+    // Shadow 9 marks the jar Multi-Release by default; Shadow 8 did not, and the Ziti SDK has only been run with the
+    // base (non-versioned) classes. Keep it that way.
+    addMultiReleaseAttribute = false
+    // BouncyCastle ships multi-release jars with Java 22-25 bytecode that Loom's TinyRemapper can't parse. We only
+    // run on Java 21, so strip them.
+    exclude "META-INF/versions/22/**"
+    exclude "META-INF/versions/23/**"
+    exclude "META-INF/versions/24/**"
+    exclude "META-INF/versions/25/**"
+
+    // The game loads one class per name for all mods, so a library we bundle under its own name can stand in for
+    // another mod's copy, or theirs for ours. Essential's kotlinx.coroutines build and ViaFabricPlus's jjwt both lost
+    // to ours on 1.20.1. Every third-party package we bundle moves under our own package.
+    // Shadow also rewrites string constants that name these packages (BouncyCastle's algorithm classes, jjwt's impl
+    // classes, the Class.forName calls in our own IdentityFiles and ZitiSocketChannelMixin), and moves their
+    // resources.
+    // Left alone, on purpose:
+    // - kotlin (stdlib and kotlin-reflect): kotlin-reflect reads the built-in types (kotlin.Any and the rest) from
+    //   the stdlib's .kotlin_builtins files, which name them as kotlin.* inside. Relocated, it asks for
+    //   org.openziti.minecraft.shadow.kotlin.Any and finds nothing, and jackson's KotlinModule (the SDK's identity
+    //   and service config parsing) fails. The stdlib keeps old APIs working across versions; kotlinx.coroutines,
+    //   which does not, is relocated.
+    // - com.sun.jna: its native dispatch library finds JNA's classes by their fixed names. 26.x jars use the game's
+    //   JNA (see shadowBundle above).
+    // - org.slf4j: our code and the SDK log through it, and only the game's slf4j writes to the game's log.
+    // - org.openziti: the SDK and ziti-netty are ours.
+    // List any new bundled package here. scripts/ShadowKotlinSmoke.java fails on an unrelocated one.
+    [
+        "kotlinx", "_COROUTINE",
+        "com.fasterxml.jackson", "org.openapitools.jackson.nullable",
+        "com.google.gson", "com.google.protobuf", "com.google.errorprone.annotations",
+        "okhttp3", "okio", "tlschannel",
+        "io.jsonwebtoken", "org.bouncycastle", "com.codahale.metrics",
+        "com.goterl", "com.github.ajalt",
+        "org.jetbrains.annotations", "org.intellij.lang.annotations",
+    ].each { pkg -> relocate(pkg, "org.openziti.minecraft.shadow.${pkg}") }
+    // jsr305 and jakarta.annotation-api. javax.annotation.processing is the JDK's.
+    relocate("javax.annotation", "org.openziti.minecraft.shadow.javax.annotation") {
+        exclude "javax.annotation.processing.**"
+    }
+    // Service files name relocated classes (BouncyCastle's java.security.Provider, jjwt's serializers, jackson
+    // modules); merging rewrites them to the new names.
+    mergeServiceFiles()
+    // Kotlin module files of relocated libraries list the old package facade names. Only the compiler and top-level
+    // function reflection read them. Keep the SDK's and the stdlib's.
+    exclude {
+        it.path.startsWith("META-INF/") && it.name.endsWith(".kotlin_module") &&
+            !it.name.startsWith("org.openziti") && !it.name.startsWith("kotlin-")
+    }
+    // BouncyCastle's jar signatures no longer match a merged jar.
+    exclude "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.EC"
+}
+
+if (unobfuscated) {
+    // Nothing to remap: the shadowed jar is the release jar. Move the plain jar aside so the release jar keeps the
+    // openziti-mc-<ver>.mc<MC>.jar name.
+    jar {
+        archiveClassifier = "dev"
+    }
+    shadowJar {
+        archiveClassifier = ""
+    }
+    assemble.dependsOn shadowJar
+} else {
+    shadowJar {
+        archiveClassifier = "dev-shadow"
+    }
+    remapJar {
+        inputFile.set shadowJar.archiveFile
+        dependsOn shadowJar
+    }
+}
+
+// Dev-only screenshot harness and production check, for a module that has src/shots (mc-1.21.4).
+if (file("src/shots").exists()) {
+    apply from: rootProject.file("gradle/shots.gradle")
+}

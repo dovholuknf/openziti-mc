@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "openziti_compat_probe",
+  "version": "${version}",
+  "name": "OpenZiti MC compat probe",
+  "description": "Test-only: checks the openziti mod on this Minecraft version, writes compat-result.txt, then exits.",
+  "license": "Apache-2.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["org.openziti.minecraft.compat.CompatProbe"],
+    "client": ["org.openziti.minecraft.compat.CompatProbeClient"],
+    "voicechat": ["org.openziti.minecraft.compat.VoiceProbe"]
+  },
+  "mixins": ["openziti_compat_probe.mixins.json"],
+  "depends": {
+    "fabricloader": "*",
+    "fabric-api": "*",
+    "openziti": "*"
+  }
+}

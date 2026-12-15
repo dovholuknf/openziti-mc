@@ -1,0 +1,29 @@
+name: MC version watch
+
+# Fails when Mojang ships a Minecraft release that no enabled mc-* module covers.
+# All logic lives in scripts/check-mc-versions.sh so it can be run locally; this
+# workflow only checks out the repo and runs it. To go green on purpose without
+# adding a module, list the version in scripts/mc-versions-ignore.txt.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+# Same Node.js 24 opt-in as ci.yml for actions/checkout@v4.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ubuntu-latest ships bash, curl and jq.
+      - name: Check Minecraft releases are covered
+        shell: bash
+        run: ./scripts/check-mc-versions.sh

@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "package": "org.openziti.minecraft.voice.mixin",
+  "plugin": "org.openziti.minecraft.voice.VoiceMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "PluginManagerMixin"
+  ],
+  "client": [
+    "ClientPluginManagerMixin",
+    "ClientVoicechatConnectionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

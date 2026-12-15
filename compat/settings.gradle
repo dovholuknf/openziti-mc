@@ -1,0 +1,15 @@
+// Standalone build for the version-compatibility harness (scripts/compat-test.ps1). Not part of the release build:
+// it compiles a small probe mod against one target Minecraft version (-Pmc=<version>) and launches a real Fabric
+// client and server for that version with a jar under test (-PmodJar=<path>) plus the probe.
+pluginManagement {
+    repositories {
+        maven { url "https://maven.fabricmc.net/" }
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id "org.gradle.toolchains.foojay-resolver-convention" version "1.0.0"
+}
+
+rootProject.name = "openziti-mc-compat"

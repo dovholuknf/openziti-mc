@@ -2,7 +2,7 @@
 # Wrapper for gradle invocations -- sets JAVA_HOME and PATH so the build works
 # without needing per-call `export ... && export ... && ...` chains in callers.
 #
-# MC 1.21.4 needs Java 21. We try, in order:
+# Loom 1.19 runs Gradle on Java 25. We try, in order:
 #   1. Existing $JAVA_HOME if it points at a Java 21+ JDK.
 #   2. `java` on PATH if it reports version >= 21.
 #   3. Common Windows Temurin install paths under /c/Program Files/Eclipse Adoptium/.
@@ -10,7 +10,7 @@
 # Usage:  ./scripts/build.sh :fabric:build -p D:/git/github/dovholuknf/ziti-minecraft --no-daemon -q
 set -e
 
-want_major=21
+want_major=25
 
 java_major() {
     # Print the major version of the java at $1, or empty on failure.
@@ -38,7 +38,7 @@ fi
 
 # 3. Probe common Temurin install paths on Windows.
 if [ -z "$JAVA_HOME" ]; then
-    for candidate in /c/Program\ Files/Eclipse\ Adoptium/jdk-21*; do
+    for candidate in /c/Program\ Files/Eclipse\ Adoptium/jdk-25*; do
         if [ -x "$candidate/bin/java" ]; then
             export JAVA_HOME="$candidate"
             break
@@ -47,7 +47,7 @@ if [ -z "$JAVA_HOME" ]; then
 fi
 
 if [ -z "$JAVA_HOME" ]; then
-    echo "Could not find a Java $want_major+ JDK. Install Temurin 21: 'choco install temurin21 -y'" >&2
+    echo "Could not find a Java $want_major+ JDK. Install Temurin 25: 'choco install temurin25 -y'" >&2
     exit 1
 fi
 

@@ -14,7 +14,8 @@ narrative version, see [BLOG.md](BLOG.md); for zrok's control plane, see
    the `zrok2` API (zrok). The network code does not care which.
 4. The player picks the network where they already host and join: **Open to LAN** and **Add Server**, using only
    Minecraft's own widgets. No settings file to edit and no restart.
-5. Fabric on every Minecraft version from 1.20 to 1.21.11, from one source tree, in as few jars as possible.
+5. Fabric on every Minecraft version from 1.20 to 1.21.11 and 26.1 to 26.4, from one source tree, in as few jars as
+   possible.
 
 ## Non-goals
 
@@ -78,6 +79,14 @@ custom key `openziti:game_versions`, which `scripts/publish.ps1` reads to tag th
 | --- | --- | --- | --- |
 | 1.20 to 1.20.4 | 1.20.1 | 17 | 0.28.1-ozmc.1 (0.28.1 is the last release on Java 17) |
 | 1.20.5 to 1.21.11 | 1.20.5 | 21 | 0.36.0-ozmc.2 (0.33.1 could not log in to OpenZiti v2 controllers) |
+| 26.1 to 26.1.2 | 26.1 | 25 | 0.36.0 (upstream) |
+| 26.2 | 26.2 | 25 | 0.36.0 (upstream) |
+| 26.3 | 26.3 | 25 | 0.36.0 (upstream) |
+| 26.4 | 26.4 | 25 | 0.36.0 (upstream) |
+
+26.x ships named classes with no intermediary names, so one jar cannot adapt across its minors at run time as the 1.x
+jars do: each 26.x minor gets its own jar, built from `common/` plus its `common/src/compat/mc26*` dirs, with the
+common files those replace listed in `common_exclude`. 0.5.1 is to cut 26.x to one jar (see [TODO.md](TODO.md)).
 
 A version joins a band only after `scripts/compat-test.ps1` passes on it with that band's jar: client and server
 start, every Mixin applies, every reference links, the Network screens render, and a dedicated server or an Open to
@@ -158,7 +167,7 @@ access, reserve share, sync friends, clean up), `Zrok2Ledger` (what this game ma
 | --- | --- | --- |
 | `net.minecraft.network.Connection` (client) | `@Inject` at the head of `connect`, `@Redirect` on `Bootstrap.channel(...)` and `Bootstrap.connect(...)` | For an OpenZiti name, use `ZitiChannelFactory` and dial `ZitiAddress.Dial(service)`. Waits up to 30 seconds for the service to appear in the SDK's list first. |
 | `net.minecraft.client.multiplayer.resolver.ServerNameResolver` (client) | `@Inject` at the head of `resolveAddress` | Skip DNS for OpenZiti names and pass the name through in a placeholder `InetSocketAddress`. |
-| `net.minecraft.server.network.ServerConnectionListener` (both) | `@ModifyArg` on `childHandler` and `group`, `@Inject` at the tail of `startTcpServerListener`, `@Inject` at the head of `stop` | When the host network is OpenZiti or zrok, bind a `ZitiServerChannel` with Minecraft's own handler and event loop, then close the TCP listener. |
+| `net.minecraft.server.network.ServerConnectionListener` (both) | `@ModifyArg` on `childHandler` and `group`, `@Redirect` on `ServerBootstrap.bind()` in `startTcpServerListener`, `@Inject` at the head of `stop` | When the host network is OpenZiti or zrok, bind a `ZitiServerChannel` with Minecraft's own handler and event loop in place of the TCP bind, which never happens. |
 
 The screen Mixins are client only, in `openziti-screens.mixins.json`: `ShareToLanScreenMixin`,
 `EditServerScreenMixin`, `ServerDataMixin`, `ConnectScreenMixin`, `ServerStatusPingerMixin` (and
@@ -194,10 +203,88 @@ rather than rewriting methods, to keep conflicts with other networking mods smal
 - **Open to LAN** writes `lanNetwork`, `identityPath`, `serviceName`, and the `zrok2Share*` keys from its screen and
   applies them to that one world. Nothing needs a restart there.
 - `serverEnabled` is for a dedicated server and `/publish`. It is off by default so a client install never starts a
-  listener. When on, the TCP listener is closed: the server is OpenZiti or zrok only.
+  listener. When on, no TCP listener is opened: the server is OpenZiti or zrok only.
 - `identityPath` is not in the settings screen; the status block shows whether the file was found.
 - `networkDebug` sets the SDK's log level to DEBUG at once, when the settings are saved.
 - The `zrok2` settings are described in [ZROK2.md](ZROK2.md#settings).
+
+## Simple Voice Chat
+
+[Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) (SVC) sends voice as UDP datagrams to its own
+port (default 24454), apart from the game's TCP connection. Without help it fails over OpenZiti and zrok before any
+datagram is sent: the client takes the server address from the game connection's Netty `remoteAddress()`, and SVC
+only accepts an `InetSocketAddress` (`Failed to determine server address with SocketAddress of type ...`). Even past
+that, the host's UDP port is not reachable through the service.
+
+The mod carries voice on the **same** OpenZiti service or zrok share as the game. No second service, share, grant
+or access exists, so who may talk is exactly who may play, open/closed shares and grants stay in step by
+construction, and an OpenZiti admin needs no extra service or policy. (Rejected: a second zrok `udpTunnel` share,
+which doubles every grant, revoke and access and runs into the 32-character token limit; and addressable
+terminators.)
+
+Wire format: a voice connection is a normal dial of the service that starts with the hello `00 'O' 'Z' 'V' 01`.
+Minecraft never sends `0x00` first (the handshake length varint is never 0; the legacy ping starts `0xFE`). After the
+hello, each datagram is a frame: an unsigned 16-bit big-endian length, then the datagram (at most 4096 bytes, SVC's
+buffer size). Datagrams are SVC's own encrypted packets, carried unchanged.
+
+Host side:
+- `ServerConnectionListenerMixin` wraps Minecraft's child channel initializer in `VoiceDemux`, which holds
+  `channelActive` and the first bytes. A hello makes the channel a voice tunnel (`FrameDecoder`, `TunnelHandler`);
+  anything else installs Minecraft's own initializer and replays `channelActive` and the bytes. A channel that sends
+  nothing for 30 s is closed.
+- `VoiceHost` gives each tunnel a fake source address `127.77.x.y:port`, so SVC can tell players apart. A tunnel
+  belongs to the SVC socket that accepted it, and is closed (force-closed, as below) when that socket closes. It is
+  also closed when no SVC player connects on it within 30 s, when SVC drops its confirmed player (logout or
+  keep-alive timeout), when nothing arrives for the idle time, or when its writes stall for 5 s. "A player connected" comes from SVC's own list of authenticated, connection-checked players
+  (`Voicechat.SERVER.getServer().getConnections()`, read by reflection): a reply proves nothing, since SVC answers
+  pings from anyone. If that list cannot be read, an encrypted SVC packet to the tunnel counts instead (SVC encrypts
+  only to a peer that presented a player's secret; its one plain reply, the 24-byte ping answer, does not count). The
+  idle time is 30 s until the player is confirmed, then what SVC itself allows a silent player: ten keep-alive
+  intervals (`keep_alive`, 1 s by default), at least 30 s. At most 64 datagrams wait per tunnel; more are dropped, as
+  UDP would. The SDK's channel waits for each write on the event loop, so the watchdog runs on its own thread and
+  closes the Ziti connection under the channel first (on a closer thread), which frees the event loop.
+- SVC lets plugins pick its sockets in an event, and a plugin at the same priority can run after ours, so the mod
+  holds SVC's final choice instead: `openziti-voice.mixins.json` (applied only when SVC is installed,
+  `VoiceMixinPlugin`) injects at the return of SVC's `PluginManager.getSocketImplementation` and
+  `ClientPluginManager.getClientSocketImplementation`, after every plugin, and `VoiceSocketGate` decides. On a server
+  the socket is `ZitiVoiceServerSocket`, replacing another plugin's with a warning, unless the server is a dedicated
+  server hosting on the Internet (`serverEnabled` off: SVC's choice, unchanged). If that mixin is missing (an SVC
+  whose classes moved), no socket set in `VoicechatServerStartingEvent` is safe (the event cannot be cancelled, and a
+  plugin at the same priority can run later), so on a server that can host over OpenZiti or zrok (integrated, or
+  dedicated with `serverEnabled`) `ZitiVoicePlugin` keeps SVC's voice server off: it sets a socket that refuses to
+  open, and on `VoicechatServerStartedEvent`, if another plugin's socket got in instead, stops SVC's voice server
+  (by reflection) and logs an error. The socket merges
+  tunnel datagrams with SVC's UDP socket; a `send()` to a `127.77.*` address goes down that tunnel. Voice is no wider
+  open than the game: a dedicated server hosting on OpenZiti or zrok binds that UDP socket to loopback only, and an
+  integrated server, which binds as SVC asks (its own player uses it, and the LAN choice comes later), drops every
+  non-loopback datagram once it listens on Ziti only. A failed UDP bind leaves voice over the tunnel working.
+
+Client side:
+- `ConnectionMixin` gives the game channel an `InetSocketAddress` remote address (`VoiceAddress.mark`, `0.0.0.0` with
+  the game port) when it dials a Ziti address, so SVC's address check passes. It does so only once `ZitiVoicePlugin`
+  has seen the client mixin applied to SVC's `ClientPluginManager`; without it (no SVC, or one whose classes moved),
+  the channel keeps the SDK's address and SVC refuses it, so voice is off rather than on plain UDP.
+- At SVC's final client socket choice, `VoiceSocketGate` asks `VoiceClientHook` how the game is connected; if it went
+  over Ziti, `ZitiVoiceClientSocket` replaces whatever socket SVC or any plugin chose. It dials the same service
+  (`ZitiMc.context(addr)`, zrok or OpenZiti alike), sends the hello before the first datagram, frames both
+  directions, and ignores the destination SVC passes (the game address or the server's `voice_host`): voice of a
+  Ziti game never leaves the tunnel. If the connection cannot be read while a Ziti connection is up, a socket that
+  refuses to open is installed instead.
+- SVC resolves the voice address (the server's `voice_host`, which may be a name only the host's network knows)
+  before it picks a socket, and gives up on voice if the lookup fails. Over Ziti, `ClientVoicechatConnectionMixin`
+  hands it loopback instead, with no lookup.
+
+Both sides need the mod and SVC. A host on an older openziti-mc treats the hello as a bad handshake and closes the
+tunnel: voice fails, the game is unaffected. Players on plain TCP/UDP are untouched.
+
+One hosting instance per service: the voice tunnel is a second dial, and OpenZiti picks a terminator per dial. With
+several hosts bound to one service (failover, [SETUP.md](SETUP.md)), voice can land on a host the player is not playing on,
+which never answers it; the tunnel then closes after 30 s and voice stays off. zrok shares made by the mod have one
+host.
+
+Built against `de.maxhenkel.voicechat:voicechat-api` 2.4.0 (`compileOnly`, the first API with socket
+implementations). Tests: `VoiceDemuxTest` (JUnit, routing and framing); live: `scripts/compat-test.ps1 -LanHost
+-Voicechat <SVC version>` (the joiner must connect voice and hear the host's test tone through the share).
 
 ## Failure modes
 
@@ -208,13 +295,13 @@ rather than rewriting methods, to keep conflicts with other networking mods smal
 | Nobody hosting (no terminators) | "Nobody is hosting this server right now." |
 | Context not active within 15 seconds | Logged; dials may fail. |
 | Service not in the SDK's list within 30 seconds | Logged, then the dial is tried anyway; Minecraft shows its normal connect error. |
-| Bind fails (no permission, no service, `zrok2` error) | The TCP listener is closed too and the error reaches Minecraft: Open to LAN fails with a red chat line that says why, a dedicated server stops. Fail closed. |
+| Bind fails (no permission, no service, `zrok2` error) | Nothing is listening (no TCP listener was opened) and the error reaches Minecraft: Open to LAN fails with a red chat line that says why, a dedicated server stops. Fail closed. |
 | `zrok2` access fails (refused: closed share, not on the list) | Logged and shown in the settings screen; the dial is tried anyway and fails. Not retried for 30 seconds. |
 | Host remade the share | The old access no longer lets the game dial; the mod forgets it and makes a new one on the next join. |
 
 ## Decisions
 
-- **TCP listener when hosting over OpenZiti:** closed. The server is OpenZiti only, with no dual listener.
+- **TCP listener when hosting over OpenZiti:** never opened. The server is OpenZiti only, with no dual listener.
 - **Address detection:** saved per server entry since 0.5.0, guessed from the address only for entries without one. A
   `ziti:` prefix mode existed early and was removed.
 - **Netty:** not bundled. A bundled Netty 4.1 broke the 1.21.11 server, which ships 4.2.

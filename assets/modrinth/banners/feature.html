@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenZiti MC feature frame</title>
+<link rel="stylesheet" href="banner.css">
+<style>
+  /* One screenshot framed like a block, with callouts that point at the control that matters. Pick the frame with
+     the hash: feature.html#host, #join, #list, #openziti. render.mjs renders each one. */
+  .canvas { width: 1600px; height: 900px; }
+  .shot { position: absolute; left: 260px; top: 110px; width: 1280px; height: 720px; border: 4px solid #2f3d34;
+    border-radius: 6px; box-shadow: 16px 16px 0 #050806; overflow: hidden; }
+  .shot img { display: block; width: 1280px; height: 720px; }
+  .tag { position: absolute; left: 44px; top: 40px; font-size: 40px; line-height: 1; }
+  .tag .n { display: inline-block; width: 74px; height: 74px; line-height: 74px; text-align: center;
+    background: var(--brand); color: #fff; border-radius: 4px; box-shadow: 6px 6px 0 #050806; margin-right: 18px;
+    vertical-align: middle; }
+  .tag .t { vertical-align: middle; letter-spacing: .06em; }
+  svg.arrows { position: absolute; inset: 0; width: 1600px; height: 900px; pointer-events: none; }
+  .call { position: absolute; font-size: 36px; white-space: nowrap; transform: translate(-100%, -50%); }
+  .ring { position: absolute; border: 5px solid var(--grass); border-radius: 4px;
+    box-shadow: 0 0 0 4px rgba(5,8,6,.7), 0 0 28px rgba(159,232,112,.6); }
+</style>
+<div class="canvas">
+  <div class="shot"><img id="img" alt=""></div>
+  <div class="tag"><span class="n" id="num"></span><span class="t" id="title"></span></div>
+  <svg class="arrows" id="arrows"></svg>
+  <div id="calls"></div>
+</div>
+<script>
+  // Callout targets are in the 960x540 screenshot's own pixels: [x1, y1, x2, y2] of the control to ring.
+  const F = {
+    host: { n: 1, t: "HOST", img: "../gallery-0.5.0-host-zrok.webp", calls: [
+      { box: [248, 196, 712, 224], text: "Network: zrok" },
+      { box: [248, 308, 712, 374], text: "Only who you list" } ] },
+    join: { n: 2, t: "JOIN", img: "../gallery-0.5.0-join-zrok.webp", calls: [
+      { box: [331, 52, 629, 80], text: "Same button" },
+      { box: [331, 171, 629, 200], text: "Type the name" } ] },
+    list: { n: 3, t: "PLAY", img: "../gallery-0.5.0-server-list-zrok.webp", calls: [
+      { box: [252, 50, 712, 104], text: "Live, with ping" } ] },
+    openziti: { n: 4, t: "OWN NETWORK", img: "../gallery-0.5.0-host-openziti.webp", calls: [
+      { box: [248, 292, 712, 320], text: "Your identity" },
+      { box: [360, 405, 600, 428], text: "Friends join by name" } ] },
+  };
+  const f = F[location.hash.slice(1)] || F.host;
+  document.getElementById("img").src = f.img;
+  document.getElementById("num").textContent = f.n;
+  document.getElementById("title").textContent = f.t;
+  const S = 4 / 3, OX = 264, OY = 114;  // screenshot scale and its inner top-left on the canvas
+  let svg = "";
+  for (const c of f.calls) {
+    const [x1, y1, x2, y2] = c.box.map((v, i) => Math.round(v * S + (i % 2 ? OY : OX)));
+    const r = document.createElement("div");
+    r.className = "ring";
+    Object.assign(r.style, { left: x1 - 8 + "px", top: y1 - 8 + "px", width: x2 - x1 + 16 + "px",
+      height: y2 - y1 + 16 + "px" });
+    document.getElementById("calls").appendChild(r);
+    const p = document.createElement("div");
+    p.className = "call pill";
+    p.textContent = c.text;
+    // the pill sits level with the control, its right end a short arrow away from the ring
+    const by = (y1 + y2) / 2, ax = x1 - 110, bx = x1 - 12;
+    Object.assign(p.style, { left: ax + "px", top: by + "px" });
+    document.getElementById("calls").appendChild(p);
+    svg += `<path d="M${ax} ${by} L${bx - 10} ${by}" fill="none" stroke="#050806" stroke-width="14"/>
+      <path d="M${ax} ${by} L${bx - 10} ${by}" fill="none" stroke="#9fe870" stroke-width="7"/>
+      <path d="M${bx - 22} ${by - 16} L${bx} ${by} L${bx - 22} ${by + 16} Z" fill="#9fe870" stroke="#050806"
+      stroke-width="3"/>`;
+  }
+  document.getElementById("arrows").innerHTML = svg;
+</script>

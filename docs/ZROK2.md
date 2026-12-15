@@ -12,19 +12,22 @@ friends you list can join.
 
 - The mod installed: [INSTALL.md](INSTALL.md).
 - A zrok account, for you and for every friend who joins. Sign up at [myzrok.io](https://myzrok.io/).
-- Your zrok account token (see [Set up](#set-up)).
+- Your zrok enable token (see [Set up](#set-up)).
 
 ## Set up
 
 Each computer needs this once, for hosts and for players who join. The game asks for it the first time you pick
-**Network: zrok** on **Open to LAN** or **Add Server**: a **zrok Account Token** box shows up under the share name.
+**Network: zrok** on the screen you host from or on **Add Server**: a **zrok Enable Token** box shows up under the
+share name. You host from **Open to LAN** on Minecraft 1.20 to 1.21.11, and from the pause menu's **Host on OpenZiti /
+zrok...** button on 26.x. On zrok.io, a **Get a zrok account** button under the box opens
+[myzrok.io](https://myzrok.io/) in your browser, after Minecraft asks.
 
-1. Find your account token. Sign in to the zrok web console at [myzrok.io](https://myzrok.io/); the token is under
+1. Find your enable token. Sign in to the zrok web console at [myzrok.io](https://myzrok.io/); the token is under
    **Account Token** on your account page, and also in the `zrok2 enable <token>` command the console shows when you
    start. Treat it like a password.
-2. Paste it into the **zrok Account Token** box.
+2. Paste it into the **zrok Enable Token** box.
 3. On **Add Server**, the mod sets up zrok when you click **Done** and says **zrok is ready**, or **zrok setup
-   failed** with the reason, such as a wrong token. On **Open to LAN**, it sets up zrok when you start the world.
+   failed** with the reason, such as a wrong token. On the host screen, it sets up zrok when you start the world.
 
 The mod enables a `zrok2` environment for this computer and saves it in `~/.zrok2`, the same place the `zrok2`
 program uses. It does not save the token anywhere else; the environment keeps its own copy. If you already ran
@@ -36,7 +39,8 @@ in. A red **zrok2:** line shows what went wrong.
 
 ## Host a world
 
-1. Open your world in **Singleplayer**. Press **Esc**, then click **Open to LAN**.
+1. Open your world in **Singleplayer**. Press **Esc**, then click **Open to LAN**. On Minecraft 26.x, click
+   **Host on OpenZiti / zrok...** instead: the steps below are the same on that screen.
 2. Click **Network** until it shows **zrok**.
 3. **Share Name**: a name such as `my-world`, with lowercase letters, digits, and dashes, up to 27 characters. zrok
    calls the share `ozmc-my-world`; the mod adds the `ozmc-` in front. Leave it blank and the mod makes a name up the
@@ -59,7 +63,7 @@ setting or restart Minecraft to host.
 Then tell your friends:
 
 - the share name, such as `my-world`;
-- that they need the mod, a zrok account, and their account token the first time;
+- that they need the mod, a zrok account, and their enable token the first time;
 - to send you the email address of their zrok account, so you can add it to the list (not needed with **Anyone Can
   Join**).
 
@@ -73,7 +77,7 @@ signed-in account. Offline or cracked accounts cannot join.
 1. Send the host the email address of your zrok account, unless they say anyone can join.
 2. Click **Multiplayer**, **Add Server**, and click **Network** until it shows **zrok**.
 3. Type any **Server Name**, and the host's share name, such as `my-world`, in **Share Name**. The full token,
-   `ozmc-my-world`, works too. The first time, paste your account token too ([Set up](#set-up)).
+   `ozmc-my-world`, works too. The first time, paste your enable token too ([Set up](#set-up)).
 4. Click **Done** and join.
 
 The first join to a share after each start of Minecraft takes a few seconds longer: the mod asks zrok for access to
@@ -83,8 +87,11 @@ this server right now.**
 
 ## Who can join, and taking someone off
 
-**The list.** Each time you host, the mod updates the share's list to match the emails on **Open to LAN**. It adds
-new emails and removes the ones you deleted. It only removes emails it added itself.
+**The list.** Each time you host, the mod updates the share's list to match the emails on the host screen. It adds
+new emails and removes the ones you deleted. It only removes emails it added itself, and it remembers those per
+Minecraft folder. So the list on the screen is not always everyone allowed: an email granted with the `zrok2` CLI,
+in the zrok web console, or from another Minecraft folder or instance stays allowed when the screen's list is empty.
+Remove it where you added it, or delete the share (below).
 
 **Taking someone off does not kick them.** This is how zrok works: a friend who has already joined holds an access to
 your share, and removing their email does not end it. The access ends when their game exits (the mod deletes it), or
@@ -113,10 +120,16 @@ which `zrok2 list shares` and the web console show.
 ozmc-<name>` works too, if you made it from the same `zrok2` environment the mod uses. Type `<name>` as the share
 name. The token must start with `ozmc-`, and the share must be a private `tcpTunnel` share.
 
+## Voice chat
+
+Simple Voice Chat works through the share with no extra setup: voice travels over the same share as the game, so
+the access and grants above cover it too. Host and players need Simple Voice Chat and this mod. See
+[DESIGN.md](DESIGN.md#simple-voice-chat).
+
 ## A dedicated server
 
-New to Fabric servers? The [zrok server slides](https://dovholuknf.github.io/openziti-mc/slides/zrok/) walk through
-it from an empty folder.
+New to Fabric servers? [SERVER-GUIDE.md](SERVER-GUIDE.md) goes step by step, from installing the server to players
+joining. The [zrok server slides](https://dovholuknf.github.io/openziti-mc/slides/zrok/) show the same steps.
 
 A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices from its own
 `config/openziti.json`:
@@ -144,8 +157,8 @@ Leave `online-mode=true` in `server.properties` for real players.
 ## Settings
 
 All of these are in `config/openziti.json` in your Minecraft folder (or the server folder). A game client sets them
-from the **Open to LAN** screen; a dedicated server reads them as written. The mod's settings screen has them too,
-for a dedicated server.
+from the host screen (**Open to LAN**, or **Host on OpenZiti / zrok...** on 26.x); a dedicated server reads them as
+written. The mod's settings screen has them too, for a dedicated server.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -157,7 +170,7 @@ for a dedicated server.
 | `zrok2ShareOpen` | `false` | `true` lets any zrok account that knows the name join. |
 | `zrok2AccessGrants` | empty | zrok account emails allowed to join a closed share. |
 | `zrok2RemakeShare` | `false` | Lets the next host remake the share to switch open/closed. |
-| `lanNetwork` | `internet` | The network **Open to LAN** opens on: `internet`, `openziti`, or `zrok`. |
+| `lanNetwork` | `internet` | The network **Open to LAN** opens on: `internet`, `openziti`, or `zrok`. On 26.x, the network the host screen opens with (zrok unless it was `openziti`). |
 
 With `zrok2ApiEndpoint` blank, the mod picks the API the way the `zrok2` program does: `ZROK2_API_ENDPOINT`, then
 the endpoint set with `zrok2 config set apiEndpoint`, then `https://api-v2.zrok.io`. An environment that is already

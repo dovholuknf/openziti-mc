@@ -18,27 +18,28 @@ setup-ziti.ps1     OpenZiti network setup (SETUP.md)
 ```
 
 Each `mc-<version>` module compiles `common/` against that version's Minecraft. `settings.gradle` lists the modules.
-Only the band modules are released: `mc-1.20.1` (1.20 to 1.20.4) and `mc-1.20.5` (1.20.5 to 1.21.11);
-`scripts/list-modules.ps1 -Release` lists them. The others compile in CI so an API change shows up early.
+Only the band modules are released: `mc-1.20.1` (1.20 to 1.20.4), `mc-1.20.5` (1.20.5 to 1.21.11), `mc-26.1` (26.1
+to 26.1.2), `mc-26.2`, `mc-26.3` and `mc-26.4`; `scripts/list-modules.ps1 -Release` lists them. The others compile in CI so an API change shows up early.
 
 The OpenZiti SDK is [ziti-sdk-jvm](https://github.com/openziti/ziti-sdk-jvm) (`ziti` and `ziti-netty`), bundled into
-each jar from `local-maven/`: 0.28.1-ozmc.1 for the Java 17 band, 0.36.0-ozmc.2 for the Java 21 band. Netty is not
-bundled; the game's own is used.
+each jar from `local-maven/`: 0.28.1-ozmc.1 for the Java 17 band, 0.36.0-ozmc.2 for the Java 21 band. The 26.x jars
+bundle upstream 0.36.0. Netty is not bundled; the game's own is used.
 
 ## Build
 
-Gradle needs a Java 25 JDK (Loom 1.19); Gradle's toolchain support downloads the Java 17 and 21 JDKs the modules
-compile with.
+Gradle needs a Java 25 JDK (Loom 1.19), which the 26.x modules also compile with; Gradle's toolchain support
+downloads the Java 17 and 21 JDKs the other modules compile with.
 
 ```
-./gradlew --configure-on-demand :mc-1.20.1:build :mc-1.20.5:build   # the two release jars
+./gradlew --configure-on-demand :mc-1.20.1:build :mc-1.20.5:build   # the two 1.x release jars
+./gradlew --configure-on-demand :mc-26.1:build :mc-26.2:build :mc-26.3:build :mc-26.4:build   # the four 26.x jars
 ./gradlew :mc-1.21.4:build                                           # one module
 ./gradlew build                                                      # every module
 ```
 
-The release jars land in `mc-1.20.1/build/libs/openziti-mc-<version>.mc1.20-1.20.4.jar` and
-`mc-1.20.5/build/libs/openziti-mc-<version>.mc1.20.5-1.21.11.jar`; any other module's jar is named for its own
-version. Ignore the `-sources` and `-dev-shadow` jars next to them.
+The release jars land in each band module's `build/libs`, named for the band:
+`openziti-mc-<version>.mc1.20-1.20.4.jar`, `.mc1.20.5-1.21.11.jar`, `.mc26.1-26.1.2.jar`, `.mc26.2.jar`, `.mc26.3.jar`
+and `.mc26.4.jar`; any other module's jar is named for its own version. Ignore the `-sources` and `-dev-shadow` jars next to them.
 
 `scripts/build.sh` finds a JDK and runs Gradle with it, for shells where `JAVA_HOME` is not set.
 

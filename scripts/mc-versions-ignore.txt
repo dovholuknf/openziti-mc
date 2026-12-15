@@ -1,0 +1,5 @@
+# Minecraft release ids that scripts/check-mc-versions.sh should not fail on.
+#
+# One id per line, exactly as Mojang names it (e.g. 1.21.11, 26.1). `#` starts a comment. Add a version here only when
+# you have decided not to ship a jar for it, and say why, so the daily "MC version watch" workflow can go green on
+# purpose. Remove the line when the version gets an mc-<version> module.

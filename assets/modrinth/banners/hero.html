@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenZiti MC hero</title>
+<link rel="stylesheet" href="banner.css">
+<style>
+  .canvas { width: 1920px; height: 860px; }
+  .copy { position: absolute; left: 110px; top: 110px; width: 1060px; }
+  .eyebrow { font-size: 30px; color: var(--grass); letter-spacing: .04em; margin: 0 0 26px;
+    display: inline-block; border: 2px solid rgba(159,232,112,.35); background: rgba(159,232,112,.08);
+    padding: 8px 18px; border-radius: 4px; }
+  h1 { font-weight: 400; font-size: 132px; line-height: 1.02; margin: 0 0 34px; letter-spacing: 0;
+    text-shadow: 6px 6px 0 rgba(0,0,0,.35); }
+  h1 .grad { text-shadow: none; filter: drop-shadow(6px 6px 0 rgba(0,0,0,.45)); }
+  .lede { font-family: system-ui, sans-serif; font-size: 38px; line-height: 1.4; color: #cfdad2; margin: 0 0 44px;
+    max-width: 980px; }
+  .lede b { color: #fff; }
+  .chips { display: flex; gap: 22px; font-size: 30px; }
+  .chip b { font-size: 40px; }
+  .art { position: absolute; right: 120px; top: 90px; width: 600px; height: 600px; }
+  .art::before { content: ""; position: absolute; inset: -60px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(155,92,255,.55), rgba(61,123,255,.18) 60%, transparent); }
+  .art img { position: relative; width: 600px; height: 600px; border-radius: 6px; border: 4px solid #2f3d34;
+    box-shadow: 14px 14px 0 #050806; }
+</style>
+<div class="canvas">
+  <div class="copy">
+    <div class="eyebrow">FABRIC MOD &middot; MINECRAFT JAVA 1.20 TO 26.4</div>
+    <h1>Play together.<br><span class="grad">Open nothing.</span></h1>
+    <p class="lede">Host and join worlds over <b>zrok</b> or <b>OpenZiti</b>.
+      No port forwarding, no public IP, no server rental. Friends join by name.</p>
+    <div class="chips">
+      <span class="chip"><b>0</b>open ports</span>
+      <span class="chip"><b>2</b>ways to play</span>
+      <span class="chip"><b>25</b>Minecraft versions</span>
+    </div>
+  </div>
+  <div class="art"><img src="../../../site/img/logo.webp" alt=""></div>
+  <div class="grass"></div>
+</div>

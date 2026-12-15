@@ -40,7 +40,14 @@ server-mc.json
 # OS
 .DS_Store
 Thumbs.db
+run-shots/
+run-prod/
+
+# Compat harness output (scripts/compat-test.ps1)
+compat/results/
 
 # Website build
 _site/
 site/node_modules/
+
+run-audit*/
