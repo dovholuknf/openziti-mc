@@ -42,11 +42,11 @@ jobs:
           $version = $tag.TrimStart('v')
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: List active MC modules
+      - name: List release MC modules (one per band)
         id: list
         shell: pwsh
         run: |
-          $matrix = ./scripts/list-modules.ps1
+          $matrix = ./scripts/list-modules.ps1 -Release
           Write-Host "matrix=$matrix"
           "matrix=$matrix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
@@ -61,13 +61,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # mc-1.21.x modules need Java 21. Gradle's foojay resolver downloads JDK
-      # 17 for the 1.20.4-and-earlier modules on demand.
-      - name: Set up JDK 21
+      # Loom 1.19 needs Gradle to run on Java 25, which the 26.x modules also compile with. Gradle's foojay resolver
+      # downloads the JDK 17 and 21 toolchains the older modules compile with on demand.
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -90,7 +90,7 @@ jobs:
         with:
           name: openziti-mc-${{ matrix.mc }}
           path: |
-            mc-${{ matrix.mc }}/build/libs/openziti-mc-*.mc${{ matrix.mc }}.jar
+            mc-${{ matrix.mc }}/build/libs/openziti-mc-*.mc*.jar
             !mc-${{ matrix.mc }}/build/libs/*-dev-shadow.jar
             !mc-${{ matrix.mc }}/build/libs/*-sources.jar
           if-no-files-found: error

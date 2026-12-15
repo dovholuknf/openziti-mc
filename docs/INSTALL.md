@@ -58,12 +58,12 @@ Download these mods:
 
 ### The fast way (Windows)
 
-The install script does the downloading for you. It asks for your Minecraft version (type yours; the default is
-1.20.1), looks up the OpenZiti MC jar whose band holds that version and the matching jar of each other mod on GitHub
-Releases and Modrinth, shows the list, and downloads them into `%APPDATA%\.minecraft\mods` after you confirm. It
-removes older OpenZiti MC jars from that folder once the new one is in place. It then offers to copy an OpenZiti
-identity `.json` into place; you can skip that, because the game lets you choose the file later. You can
-[read the script](../scripts/install-mods.ps1) first.
+The install script does the downloading for you. It asks for your Minecraft version (type yours; leave it blank for the
+newest one OpenZiti MC supports), looks up the OpenZiti MC jar whose band holds that version and the matching jar of
+each other mod on GitHub Releases and Modrinth, shows the list, and downloads them into `%APPDATA%\.minecraft\mods`
+after you confirm. It removes older OpenZiti MC jars from that folder once the new one is in place. It then offers to
+copy an OpenZiti identity `.json` into place; you can skip that, because the game lets you choose the file later. You
+can [read the script](../scripts/install-mods.ps1) first.
 
 Run this in PowerShell after Step 1:
 
@@ -87,7 +87,9 @@ Other options: `-ModsDir`, `-ConfigDir`, `-OpenZitiVersion`, and `-NonInteractiv
 For each mod in the table, open its page, go to **Versions**, filter by your Minecraft version (and **Fabric**),
 download the top file, and move it into `mods`. For OpenZiti MC from GitHub Releases, pick the jar whose band holds
 your version: `openziti-mc-0.5.0.mc1.20-1.20.4.jar` for 1.20 to 1.20.4, `openziti-mc-0.5.0.mc1.20.5-1.21.11.jar` for
-1.20.5 to 1.21.11.
+1.20.5 to 1.21.11, `openziti-mc-0.5.0.mc26.1-26.1.2.jar` for 26.1 to 26.1.2, and `openziti-mc-0.5.0.mc26.2.jar`,
+`.mc26.3.jar` or `.mc26.4.jar` for 26.2, 26.3 or 26.4. On 26.x, take the Cloth Config built for your exact minor
+(26.4 needs 26.4.173 or newer; a 26.3 build crashes on 26.4).
 
 The OpenZiti MC jar is about 30 MB because it includes the OpenZiti SDK. If yours is under 5 MB, you downloaded the
 `-sources` jar; get the one without a suffix.
@@ -107,7 +109,7 @@ not refresh by itself; reopen it to see the latest.
 1. Click **Multiplayer**, then **Add Server**.
 2. Click **Network** until it shows the one your friend hosts on:
    - **zrok**: type the share name your friend gave you, such as `my-world`, in **Share Name**. The full token,
-     `ozmc-my-world`, works too. The first time you use zrok on this computer, a **zrok Account Token** box shows
+     `ozmc-my-world`, works too. The first time you use zrok on this computer, a **zrok Enable Token** box shows
      up as well; paste your token from your account page at zrok.io
      ([where to find it](ZROK2.md#set-up)). The mod sets up zrok in the background and says **zrok is ready**.
    - **OpenZiti**: click **Choose Identity File...** and pick your `.json` or `.jwt`, or drop the file on the
@@ -129,6 +131,14 @@ a normal server. Edit the entry to set its network for good.
 
 The identity file can hold a private key. Move it by USB stick or a file share you trust; don't email it or post it.
 
+### The server list
+
+OpenZiti entries are pinged over OpenZiti like any server: MOTD, players, and ping bars. A zrok entry is not pinged
+until you join it once after starting Minecraft, because a ping would ask zrok for an access just for opening the list.
+Until then it says **Join once to see this world's status.** in red, with the red icon of a server that did not answer.
+After the first join it pings like any other entry, over the access the join made. If the host has remade the share
+since, that access no longer works and a ping asks zrok for a new one, as a join would.
+
 Not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## Several Minecraft versions on one computer
@@ -149,3 +159,11 @@ Minecraft versions. A jar from the other band, or another mod's jar built for an
    ```
 
 Each profile then has its own mods, settings, identity, and worlds.
+
+## Upgrading from 0.4.x
+
+Replace the 0.4.x jar in `mods/` with the 0.5.0 jar and start the game or server. You don't need to do anything else.
+On the first start the mod copies your 0.4.x config, identity and server list unchanged to
+`config/openziti/backup-0.4.x-<date>-<time>/`, then upgrades the config and marks your saved OpenZiti servers. A
+toast names the backup folder. To go back, copy the backup over the upgraded files and put the 0.4.x jar back. See
+[CHANGELOG.md](CHANGELOG.md#upgrading-from-04x) for each file.

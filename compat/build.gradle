@@ -1,0 +1,172 @@
+// Version-compatibility harness. One invocation targets one Minecraft version:
+//
+//   gradlew -p compat -Pmc=1.21.5 -PmodJar=D:/path/openziti-mc-0.4.1.mc1.21.4.jar compatServer compatClient
+//
+// The target's dependency pins (loader, Fabric API, Cloth, ModMenu, Java) come from ../mc-<mc>/gradle.properties, so
+// the jar under test runs next to exactly the deps a player on that version would install. Both tasks are Loom
+// production runs: a real Fabric install with intermediary names at runtime, not the dev environment. The probe mod
+// (src/main) does the checks and writes compat-result.txt into the run directory, then stops the game.
+plugins {
+    id "net.fabricmc.fabric-loom-remap" version "1.19.7" apply false
+    id "net.fabricmc.fabric-loom" version "1.19.7" apply false
+}
+
+def mcVersion = findProperty("mc") as String
+if (!mcVersion) throw new GradleException("pass -Pmc=<minecraft version>")
+def pinsFile = file("../mc-${mcVersion}/gradle.properties")
+if (!pinsFile.isFile()) throw new GradleException("no pins for ${mcVersion}: ${pinsFile}")
+def pins = new Properties()
+pinsFile.withInputStream { pins.load(it) }
+// -Ppin.<key>=<value> overrides one pin, e.g. -Ppin.cloth_config_version=26.4.173 to try a newer dependency.
+project.properties.each { k, v -> if (k.startsWith("pin.")) pins.setProperty(k.substring(4), v as String) }
+
+def unobfuscated = (pins.getProperty("mc_unobfuscated") ?: "false").toBoolean()
+def javaVersion = pins.getProperty("java_version") as int
+apply plugin: unobfuscated ? "net.fabricmc.fabric-loom" : "net.fabricmc.fabric-loom-remap"
+
+def modJarPath = findProperty("modJar") as String
+def runRoot = file(findProperty("runRoot") ?: "run/${mcVersion}")
+
+base { archivesName = "openziti-mc-compat-probe" }
+version = mcVersion
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(javaVersion) } }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = javaVersion
+}
+
+repositories {
+    mavenCentral()
+    maven { url "https://maven.fabricmc.net/" }
+    maven { url "https://maven.shedaniel.me/" }
+    maven { url "https://maven.terraformersmc.com/releases" }
+    maven { url "https://maven.nucleoid.xyz/" }
+    maven {
+        url "https://maven.maxhenkel.de/repository/public"
+        content { includeGroup "de.maxhenkel.voicechat" }
+    }
+    // -Pvoicechat: Simple Voice Chat from Modrinth's Maven.
+    exclusiveContent {
+        forRepository { maven { url "https://api.modrinth.com/maven" } }
+        filter { includeGroup "maven.modrinth" }
+    }
+}
+
+configurations {
+    // Production jars of the target's mod dependencies, dropped into mods/ as they are.
+    compatMods {
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+def modDeps = unobfuscated ? "implementation" : "modImplementation"
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    if (!unobfuscated) {
+        mappings loom.officialMojangMappings()
+    }
+    add modDeps, "net.fabricmc:fabric-loader:${pins.fabric_loader_version}"
+    add modDeps, "net.fabricmc.fabric-api:fabric-api:${pins.fabric_api_version}"
+
+    compatMods "net.fabricmc.fabric-api:fabric-api:${pins.fabric_api_version}"
+    compatMods "me.shedaniel.cloth:cloth-config-fabric:${pins.cloth_config_version}"
+    compatMods "com.terraformersmc:modmenu:${pins.modmenu_version}"
+    // -Pvoicechat=<Modrinth version, e.g. fabric-1.21.1-2.6.28>: Simple Voice Chat next to the mod, and the probe's
+    // voice checks (VoiceProbe) on.
+    if (findProperty("voicechat")) compatMods "maven.modrinth:simple-voice-chat:${findProperty('voicechat')}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:2.4.0"
+}
+
+// -PextraMods=<dir>: every jar in that directory goes into mods/ too, so the jar under test runs next to other mods
+// (scripts/fetch-mods.ps1 fills one from Modrinth).
+def extraMods = findProperty("extraMods") ? fileTree(findProperty("extraMods") as String) { include "*.jar" } : null
+
+// Minecraft 26.2 moved the current screen and the loading overlay from Minecraft to Minecraft.gui. The probe reaches
+// them through one small Screens class with a source variant per side of that change.
+def guiScreens = unobfuscated && !(mcVersion ==~ /26\.1(\..*)?/)
+sourceSets.main.java.srcDir(guiScreens ? "src/screens-gui/java" : "src/screens-mc/java")
+// 26.x has no Open to LAN screen for the mod to extend: it hosts from its own Host World screen instead.
+sourceSets.main.java.srcDir(unobfuscated ? "src/lan-mod/java" : "src/lan-vanilla/java")
+
+processResources {
+    inputs.property "version", mcVersion
+    filesMatching("fabric.mod.json") { expand version: mcVersion }
+}
+
+def probeJar = unobfuscated ? tasks.named("jar") : tasks.named("remapJar")
+
+def javaLauncherFor = { -> javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(javaVersion) } }
+
+// Shared JVM flags: verify every mixin's output and run Mixin's own self-checks, so a mixin that applies but produces
+// bad bytecode fails the run too.
+def mixinJvmArgs = [
+    "-Dmixin.debug.verify=true",
+    "-Dmixin.checks=true",
+    "-Dopenziti.compat.mc=${mcVersion}",
+]
+// countInjections also makes an injector that finds no target fatal when its mod set require = 0 on it. Mods that
+// span many Minecraft versions (e4mc, Essential) carry hooks for other versions that are meant to miss, and crash
+// with it, so it is left off when other mods are installed (-PextraMods). The mod's own mixins stay fatal when they
+// miss: its configs set defaultRequire 1, and the probe loads every target.
+if (!findProperty("extraMods")) mixinJvmArgs.add("-Dmixin.debug.countInjections=true")
+
+// -Pserve=<stop file>: host on zrok (the server from its config, a client with -PlanHost) until that file exists.
+def serveArgs = findProperty("serve") ? ["-Dopenziti.compat.serve=${findProperty('serve')}".toString()] : []
+if (findProperty("voicechat")) serveArgs += ["-Dopenziti.compat.voice=true"]
+// -Pnetwork=openziti: live hosting and joining on OpenZiti instead of zrok.
+if (findProperty("network")) serveArgs += "-Dopenziti.compat.network=${findProperty('network')}".toString()
+// A JVM crash report lands next to the run dirs, where a later run's cleanup does not delete it.
+def crashArgs = ["-XX:ErrorFile=${new File(runRoot, "hs_err_pid%p.log").absolutePath}".toString()]
+
+// -Pnegative=true: the offline failure scenarios (NegativeProbe) instead of the plain checks.
+// It also moves user.home into the run directory, so the scenarios never touch the machine's real ~/.zrok2.
+if (findProperty("negative")) {
+    serveArgs += "-Dopenziti.compat.negative=${findProperty('negative')}".toString()
+    serveArgs += "-Duser.home=${new File(runRoot, 'server-home').absolutePath}".toString()
+}
+
+tasks.register("compatServer", net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+    group = "compat"
+    dependsOn probeJar
+    mods.from(probeJar.flatMap { it.archiveFile })
+    mods.from(configurations.compatMods)
+    if (modJarPath) mods.from(file(modJarPath))
+    if (extraMods != null) mods.from(extraMods)
+    minecraftVersion = mcVersion
+    loaderVersion = pins.fabric_loader_version
+    installerVersion = findProperty("installerVersion") ?: "1.1.1"
+    runDir = new File(runRoot, "server")
+    javaLauncher = javaLauncherFor()
+    jvmArgs.addAll(mixinJvmArgs + ["-Xmx2G"] + serveArgs + crashArgs)
+    // -PserveOpenZiti: in serve mode, host whatever the config binds (OpenZiti too) instead of waiting for a zrok share.
+    if (findProperty("serveOpenZiti")) jvmArgs.add("-Dopenziti.compat.serveOpenZiti=true")
+    programArgs.add("nogui")
+}
+
+tasks.register("compatClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    group = "compat"
+    dependsOn probeJar
+    mods.from(probeJar.flatMap { it.archiveFile })
+    mods.from(configurations.compatMods)
+    if (modJarPath) mods.from(file(modJarPath))
+    if (extraMods != null) mods.from(extraMods)
+    // -PnoProbe: boot without the probe (Loom adds it by default too): no checks, no auto-quit, the mod optional.
+    // -PextraMods still go in, so another mod can be tried with and without this one.
+    if (findProperty("noProbe")) mods.setFrom(configurations.compatMods, modJarPath ? [file(modJarPath)] : [], extraMods ?: [])
+    // -PclientDir=<name>: a second client next to the first (a LAN host and its joiner).
+    runDir = new File(runRoot, findProperty("clientDir") ?: "client")
+    javaLauncher = javaLauncherFor()
+    jvmArgs.addAll(mixinJvmArgs + ["-Xmx3G"] + serveArgs + crashArgs)
+    // -Pjoin=<zrok share>: after Add Server, join that live share instead of making a world.
+    if (findProperty("join")) jvmArgs.add("-Dopenziti.compat.join=${findProperty('join')}")
+    // -PlanHost=<share name>: after Open to LAN, host the world on zrok as that reserved share.
+    if (findProperty("lanHost")) jvmArgs.add("-Dopenziti.compat.lanHost=${findProperty('lanHost')}")
+    // -PaddServer=<name>=<address>: save that entry to servers.dat after the title screen (the upgrade test).
+    if (findProperty("addServer")) jvmArgs.add("-Dopenziti.compat.addServer=${findProperty('addServer')}")
+    // -PjoinSaved=<name>: join that servers.dat entry the way its Join button does, with its saved network.
+    if (findProperty("joinSaved")) jvmArgs.add("-Dopenziti.compat.joinSaved=${findProperty('joinSaved')}")
+    programArgs.addAll(["--width", "854", "--height", "480"])
+}

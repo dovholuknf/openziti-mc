@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "package": "org.openziti.minecraft.compat.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "ServerListenersMixin"
+  ],
+  "client": [
+    "HiddenWindowMixin",
+    "NoMouseGrabMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

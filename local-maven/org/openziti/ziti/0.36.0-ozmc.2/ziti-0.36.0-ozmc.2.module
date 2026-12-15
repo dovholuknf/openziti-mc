@@ -1,0 +1,255 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.openziti",
+    "module": "ziti",
+    "version": "0.36.0-ozmc.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.8.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.openziti",
+          "module": "edge-api",
+          "version": {
+            "requires": "0.36.0-ozmc.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ziti-0.36.0-ozmc.2.jar",
+          "url": "ziti-0.36.0-ozmc.2.jar",
+          "size": 979270,
+          "sha512": "575dd1b36e93ab32e9e9d2bff6af3bf1249b1118e1d5fc10fa9a2a4da3f34f8658b03001b6ec12eb8cb63816ba5fed2d84a5d3156e603c21e5e5db2f362fab2f",
+          "sha256": "58ef0e87a4c4008d58e638b67ad647eebd2a91357640c57a339a1b142cf989c6",
+          "sha1": "268fa758bbccb3f3c7123d896b09bad11a972ff4",
+          "md5": "6a4df8146daa11c3925700b6d7dbc28b"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-reflect",
+          "version": {
+            "requires": "2.4.21"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        },
+        {
+          "group": "com.google.code.gson",
+          "module": "gson",
+          "version": {
+            "requires": "2.14.0"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "2.22.3"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.module",
+          "module": "jackson-module-kotlin",
+          "version": {
+            "requires": "2.22.3"
+          }
+        },
+        {
+          "group": "com.github.marianobarrios",
+          "module": "tls-channel",
+          "version": {
+            "requires": "1.0.0"
+          }
+        },
+        {
+          "group": "com.squareup.okhttp3",
+          "module": "okhttp",
+          "version": {
+            "requires": "5.5.0"
+          }
+        },
+        {
+          "group": "io.jsonwebtoken",
+          "module": "jjwt-api",
+          "version": {
+            "requires": "0.13.0"
+          }
+        },
+        {
+          "group": "io.jsonwebtoken",
+          "module": "jjwt-impl",
+          "version": {
+            "requires": "0.13.0"
+          }
+        },
+        {
+          "group": "io.jsonwebtoken",
+          "module": "jjwt-gson",
+          "version": {
+            "requires": "0.13.0"
+          }
+        },
+        {
+          "group": "com.google.protobuf",
+          "module": "protobuf-javalite",
+          "version": {
+            "requires": "4.36.2"
+          }
+        },
+        {
+          "group": "io.dropwizard.metrics",
+          "module": "metrics-core",
+          "version": {
+            "requires": "4.2.40"
+          }
+        },
+        {
+          "group": "org.bouncycastle",
+          "module": "bcpkix-jdk18on",
+          "version": {
+            "requires": "1.86"
+          }
+        },
+        {
+          "group": "com.goterl",
+          "module": "lazysodium-java",
+          "version": {
+            "requires": "5.2.0"
+          },
+          "excludes": [
+            {
+              "group": "*",
+              "module": "slf4j-api"
+            }
+          ]
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-simple",
+          "version": {
+            "requires": "2.0.20"
+          }
+        },
+        {
+          "group": "com.github.ajalt",
+          "module": "clikt",
+          "version": {
+            "requires": "2.8.0"
+          }
+        },
+        {
+          "group": "org.openziti",
+          "module": "edge-api",
+          "version": {
+            "requires": "0.36.0-ozmc.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ziti-0.36.0-ozmc.2.jar",
+          "url": "ziti-0.36.0-ozmc.2.jar",
+          "size": 979270,
+          "sha512": "575dd1b36e93ab32e9e9d2bff6af3bf1249b1118e1d5fc10fa9a2a4da3f34f8658b03001b6ec12eb8cb63816ba5fed2d84a5d3156e603c21e5e5db2f362fab2f",
+          "sha256": "58ef0e87a4c4008d58e638b67ad647eebd2a91357640c57a339a1b142cf989c6",
+          "sha1": "268fa758bbccb3f3c7123d896b09bad11a972ff4",
+          "md5": "6a4df8146daa11c3925700b6d7dbc28b"
+        }
+      ]
+    },
+    {
+      "name": "shadowRuntimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "shadowed",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ziti-0.36.0-ozmc.2-full.jar",
+          "url": "ziti-0.36.0-ozmc.2-full.jar",
+          "size": 28311413,
+          "sha512": "889c9d501767f1fc7e83b89fd284667082cc0f40ecefd57950ad64e37065b2e5b5b31ec53a4b97b80496302572732a5af1fb2b9e284898d2888aa6fd502afec0",
+          "sha256": "a37d0919cd0eabb553d8df3ba106aa1f7ede8ad89666ce7ae696f2d61b8a8af1",
+          "sha1": "51bf682450dda98552a2b176fd9f5f6abfe76914",
+          "md5": "ae3df139905f50430fb34ca4cb74ab92"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ziti-0.36.0-ozmc.2-sources.jar",
+          "url": "ziti-0.36.0-ozmc.2-sources.jar",
+          "size": 146793,
+          "sha512": "54096a6033630bf111fd5a0b65de6745fc5043e5267cc9f86d50da52220811efee442187234d2af13b22e05334dcd1dd240ed73c1429bb63aa1a305f04093f1a",
+          "sha256": "bef18f3b3ab1648e73dec7224ee0e4eb79d929b26d691a6954e9daf2d93e51dd",
+          "sha1": "1d144135266fc7a1ef43ec2eaa9f8d14780a6175",
+          "md5": "fb999c8b5119a594b3901b038fb92c75"
+        }
+      ]
+    }
+  ]
+}

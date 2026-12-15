@@ -44,6 +44,7 @@ const repoUrl = `https://github.com/${opts.repo}`;
 // Every markdown file that becomes a page. Links to any other repo file go to GitHub.
 const pages = [
   { src: "docs/INSTALL.md", out: "install.html", nav: "Install" },
+  { src: "docs/USAGE.md", out: "usage.html", nav: "Guide" },
   { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
   { src: "docs/HOSTING.md", out: "hosting.html", nav: "OpenZiti" },
   { src: "docs/SETUP.md", out: "setup.html" },
@@ -54,6 +55,7 @@ const pages = [
   { src: "docs/DESIGN.md", out: "design.html" },
   { src: "docs/TODO.md", out: "roadmap.html" },
   { src: "docs/BLOG.md", out: "blog.html" },
+  { src: "docs/CHANGELOG.md", out: "changelog.html" },
 ];
 const pageBySrc = new Map(pages.map((p) => [p.src, p]));
 pageBySrc.set("README.md", { src: "README.md", out: "index.html" });

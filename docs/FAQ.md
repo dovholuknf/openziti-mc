@@ -22,9 +22,10 @@ community server that anyone should be able to join with a plain Minecraft clien
 
 ## zrok or OpenZiti?
 
-Use zrok unless you already run an OpenZiti network. zrok needs a zrok account and your account token, pasted once in
+Use zrok unless you already run an OpenZiti network. zrok needs a zrok account and your zrok enable token, pasted once in
 the game. OpenZiti gives you full control of the network and its policies, and needs someone to run it. You pick on
-**Open to LAN** and **Add Server**, per world and per server entry, so you can use both.
+**Open to LAN** (on 26.x, **Host on OpenZiti / zrok...**) and **Add Server**, per world and per server entry, so you
+can use both.
 
 ## Do I need to open a port, or know my IP address?
 
@@ -70,7 +71,7 @@ Yes, end to end, on both networks. On OpenZiti the service requires encryption b
 service` sets `encryptionRequired: true`). On zrok, zrok creates the service for a private share with encryption
 required.
 
-## Where is my zrok account token kept? Is it secret?
+## Where is my zrok enable token kept? Is it secret?
 
 It is secret: anyone with it can use your zrok account. You paste it into the game once. The mod uses it to enable a
 `zrok2` environment, which it saves in `~/.zrok2/environment.json`, and keeps no other copy. A dedicated server takes
@@ -85,13 +86,74 @@ Any Fabric server with the mod can host, on either network; see [HOSTING.md](HOS
 [OpenZiti](https://dovholuknf.github.io/openziti-mc/slides/openziti/). You don't need one: **Open to LAN** in a
 normal game hosts too.
 
+## Why does zrok say I hit a limit?
+
+zrok (myzrok.io, the hosted service) limits what a free account can do. The numbers below are from
+https://zrok.io/pricing/ and the zrok documentation; zrok can change them, and a self-hosted zrok sets its own.
+
+| Limit | Free plan | When you hit it, the mod says |
+| ----- | --------- | ----------------------------- |
+| Environments (one per computer you set up) | 25 | "your account is at its environment limit": delete an old environment in the zrok web console |
+| Shares (the mod makes one, named by `zrok2ShareName`, and reuses it for every world) | 50 | "your account is at its share limit": delete shares you no longer use (`zrok2 delete share`) |
+| Private accesses (a friend joining a share) | 50 | "this share already has the most private accesses it allows": each account removes its own old accesses (`zrok2 delete access`), so the host cannot do it for friends |
+| Data per rolling 24 hours | 5 GB | "over its data limit for the last 24 hours": zrok switches your shares off until usage drops; wait |
+| Request rate | not published for private shares | "zrok is rate limiting requests": try again after the time shown |
+
+A friend joining someone else's share cannot be told apart from a wrong name: zrok answers 404 for both, and for a host-side limit, and the mod can only say "not found, or the host is over a limit". The specific messages appear for limits on your own account and your own shares.
+
+How the mod knows: zrok does not send a readable error for most limits. It answers HTTP 401 (environment, share
+or data limit) or 404 (access limit or data limit) with an empty body, and 503 with a Retry-After header for rate
+limiting. The mod asks zrok a second question to tell a limit from a wrong enable token or a missing share, then
+shows the message above. The mod makes one share (the name in `zrok2ShareName`) and one access per share you join. If you change the name, the old share stays in your account until you delete it.
+
+## What does the mod remove after a crash?
+
+A crash or a killed game can leave accesses, and rarely a share, in your zrok account. On the next start the mod
+lists what zrok has for your environment (`GET /overview`) and removes what an earlier run of this game made:
+
+- Accesses listed in `zrok2-ledger.json`.
+- Accesses a crash left unlisted, such as a crash right between zrok making the access and the mod writing it down.
+  Every access carries the bind address `openziti-mc:<run id>`, and the ledger remembers this folder's earlier run ids.
+- A share the mod started to create and never saved: the mod does not delete shares on its own (zrok cannot confirm it is the same share at the moment of deleting). It shows a short notice, and `logs/latest.log` has the exact command, `zrok2 delete share <name> --envzid <environment id>`. Run it against the zrok account and controller the mod used (the notice names the controller), or delete the share in that account's web console.
+
+It does not touch accesses or shares made by another game folder, the `zrok2` program or the web console, and it
+keeps the reserved share named in your config. When it removes anything, it shows a short notice ("zrok: removed 2 leftover items from an earlier game that did not exit cleanly.")
+
+More in [ZROK2.md](ZROK2.md).
+
+## Does Simple Voice Chat work over OpenZiti or zrok?
+
+Yes, with nothing to set up. When
+[Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) is installed, its voice rides the same OpenZiti
+service or zrok share as the game, so anyone who can join can talk, and no second service, share or grant is
+needed. Host and players need both mods (Simple Voice Chat 2.4.0 API or newer, which every current release has).
+Voice of a player who joined over OpenZiti or zrok never falls back to plain UDP: if the tunnel cannot be used,
+voice is off, and no other Simple Voice Chat plugin can change that. Tested with Simple Voice Chat 2.6.28; should a
+later version move the classes the mod holds to the tunnel, voice over OpenZiti or zrok is off and the log says so.
+Against a host on an older openziti-mc, the game works and voice does not connect. One hosting
+instance per service: voice does not work with several hosts bound to the same OpenZiti service. Players who join
+by plain IP keep using UDP as before. Details in [DESIGN.md](DESIGN.md#simple-voice-chat).
+
+## What's next
+
+Planned v0.4.0+ work tracked in [TODO.md](TODO.md). Highlights: service
+Dial/Bind permissions in the UI, a log-level dropdown, force-refresh of the
+service catalog on dial, and a Loom bump to enable the seven 1.21.5+ targets
+currently scaffolded but commented out in `settings.gradle`.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
+
+
 ## Does it work with NeoForge, Forge, or Bedrock?
 
 No. The mod supports Fabric on Java Edition only.
 
 ## Which router does my game use?
 
-The one with the lowest latency. The mod measures each edge router it may use and logs its pick. If you run an
+The one with the lowest latency among those that answer within a short window (about a second when joining, three
+when hosting). The mod measures each edge router it may use and logs its pick. If you run an
 OpenZiti edge router at home, games on your home network use it by themselves. Press **F3** to see the router and its
 latency; **Reconnect** on the pause menu joins again over a fresh connection, which picks again
 ([TROUBLESHOOTING.md](TROUBLESHOOTING.md#see-the-connection)).

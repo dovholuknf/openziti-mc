@@ -1,0 +1,50 @@
+/* Shared look for the Modrinth banner PNGs. Same palette as site/style.css: dark green night, pink-violet-blue brand
+   gradient, grass green for "go", block corners and offset pixel shadows. Rendered by render.mjs, never served. */
+@font-face { font-family: "Russo One"; src: url("../../../site/fonts/RussoOne-Regular.ttf") format("truetype"); }
+:root {
+  --bg: #0e1411; --panel: #17201b; --panel-2: #1d2822; --line: #2f3d34; --text: #e8efe9; --muted: #a3b2a8;
+  --pink: #ff4d7a; --violet: #9b5cff; --blue: #3d7bff; --grass: #9fe870; --grass-2: #7cc046; --dirt: #7a5533;
+  --brand: linear-gradient(90deg, var(--pink), var(--violet) 50%, var(--blue));
+  --display: "Russo One", system-ui, sans-serif;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--display); overflow: hidden; }
+.canvas {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(1100px 600px at 78% 30%, rgba(155, 92, 255, .22), transparent 60%),
+    radial-gradient(900px 500px at 10% 0%, rgba(61, 123, 255, .16), transparent 60%),
+    radial-gradient(800px 500px at 0% 100%, rgba(255, 77, 122, .12), transparent 60%),
+    linear-gradient(180deg, #0b110e, #121a15);
+}
+/* faint block grid, like looking at the world from far away */
+.canvas::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 2px, transparent 2px);
+  background-size: 48px 48px;
+}
+.grad { background: var(--brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* grass-on-dirt strip along the bottom */
+.grass {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
+  background:
+    repeating-linear-gradient(90deg, #5d9b37 0 24px, var(--grass-2) 24px 48px) top / 100% 16px no-repeat,
+    repeating-linear-gradient(90deg, #6b4a2c 0 24px, var(--dirt) 24px 48px) bottom / 100% 40px no-repeat;
+}
+.grass::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 16px; height: 8px;
+  background: repeating-linear-gradient(90deg, #5d9b37 0 12px, transparent 12px 36px, #7cc046 36px 48px);
+}
+.pill {
+  display: inline-block; font-family: var(--display); color: #0b140c; background: var(--grass);
+  border: 3px solid #c6f7a5; border-radius: 4px; box-shadow: 6px 6px 0 #050806; padding: 10px 22px;
+}
+.chip {
+  display: inline-block; border: 2px solid var(--line); background: rgba(23, 32, 27, .85); border-radius: 4px;
+  box-shadow: 5px 5px 0 #050806; padding: 14px 24px; color: var(--muted);
+}
+.chip b { color: var(--grass); font-weight: 400; margin-right: 10px; }

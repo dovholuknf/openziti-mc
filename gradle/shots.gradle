@@ -1,0 +1,76 @@
+// Dev-only screenshot harness for a module with src/shots (mc-1.21.4, mc-1.21.11): `gradlew :mc-1.21.4:runShots`. Not part of the
+// released jar. Applied by gradle/mc-module.gradle.
+
+// A script plugin does not see Loom's classes; take them from the plugin's class loader.
+def loomClasses = plugins.findPlugin("net.fabricmc.fabric-loom-remap").class.classLoader
+
+sourceSets {
+    shots {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+loom {
+    runs {
+        shots {
+            client()
+            source sourceSets.shots
+            runDir "../run-shots"
+            programArgs "--width", "1280", "--height", "720"
+            vmArgs "-Dopenziti.shots=1"
+            if (project.hasProperty("shotsJoin")) {
+                vmArg "-Dopenziti.shots.join=${project.property('shotsJoin')}"
+            }
+        }
+    }
+}
+
+// Production check: `gradlew :mc-1.21.4:runProdShots` runs real (intermediary) Minecraft with the release jar and its
+// mod dependencies as a player's launcher would, plus the harness remapped to a mod, which loads a world, starts Open
+// to LAN, hosts a zrok share and pings it. Result in run-prod/logs.
+configurations {
+    prodMods {
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+dependencies {
+    prodMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    prodMods "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}"
+    prodMods "com.terraformersmc:modmenu:${modmenu_version}"
+}
+
+tasks.register("shotsJar", Jar) {
+    from sourceSets.shots.output
+    archiveClassifier = "shots-dev"
+    destinationDirectory = layout.buildDirectory.dir("shots")
+}
+
+tasks.register("remapShotsJar", loomClasses.loadClass("net.fabricmc.loom.task.RemapJarTask")) {
+    dependsOn "shotsJar"
+    inputFile.set tasks.named("shotsJar").flatMap { it.archiveFile }
+    classpath.from sourceSets.shots.compileClasspath
+    archiveClassifier = "shots"
+    destinationDirectory = layout.buildDirectory.dir("shots")
+}
+
+tasks.register("runProdShots", loomClasses.loadClass("net.fabricmc.loom.task.prod.ClientProductionRunTask")) {
+    // -PshotsModJar=<path> runs another release jar (a band jar built on another module) instead of this module's.
+    if (project.hasProperty("shotsModJar")) {
+        mods.from rootProject.file(project.property("shotsModJar"))
+    } else {
+        mods.from tasks.named("remapJar").flatMap { it.archiveFile }
+    }
+    mods.from tasks.named("remapShotsJar").flatMap { it.archiveFile }
+    mods.from configurations.prodMods
+    jvmArgs.add "-Dopenziti.shots=prod"
+    if (project.hasProperty("shotsJoin")) {
+        jvmArgs.add "-Dopenziti.shots.join=${project.property('shotsJoin')}"
+    }
+    programArgs.addAll "--width", "1280", "--height", "720"
+    // -PshotsRunDir=<dir> keeps a run's game folder apart from others (default run-prod at the repo root).
+    runDir = file(project.findProperty("shotsRunDir") ?: "../run-prod")
+}

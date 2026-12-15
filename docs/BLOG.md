@@ -2,8 +2,8 @@
 
 > **Note (2026-12-13).** This post tells the story of the first version, built on Minecraft 1.20.1 with
 > Architectury. Some details have changed since: the mod now uses plain Fabric Loom with one module per Minecraft
-> version (1.20 to 1.21.10), the server-side bind is done and closes the TCP listener, and there is a `zrok2` mode. The
-> current design is in [DESIGN.md](DESIGN.md); `zrok2` mode is in [ZROK2.md](ZROK2.md) and
+> version (1.20 to 1.21.11 and 26.1 to 26.4), the server-side bind is done and closes the TCP listener, and there is a
+> `zrok2` mode. The current design is in [DESIGN.md](DESIGN.md); `zrok2` mode is in [ZROK2.md](ZROK2.md) and
 > [docs/blog-zrok2-control-plane.md](blog-zrok2-control-plane.md).
 
 A walkthrough of `ziti-minecraft` -- a Fabric mod that swaps Minecraft's TCP socket for an

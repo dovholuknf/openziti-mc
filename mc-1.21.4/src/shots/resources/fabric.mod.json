@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "openziti_shots",
+  "version": "0.0.0",
+  "name": "OpenZiti MC screenshot harness (dev only)",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["org.openziti.minecraft.shots.Shots"]
+  },
+  "mixins": ["openziti-shots.mixins.json"],
+  "depends": {
+    "openziti": "*"
+  }
+}

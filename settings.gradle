@@ -6,14 +6,15 @@ pluginManagement {
 }
 
 plugins {
-    id "org.gradle.toolchains.foojay-resolver-convention" version "0.8.0"
+    id "org.gradle.toolchains.foojay-resolver-convention" version "1.0.0"
 }
 
 rootProject.name = "ziti-minecraft"
 
-// Each include is one MC-version-targeted Fabric jar. The common source lives at
-// /common/src/main/java and is pulled into each mc-* module's main source set, so
-// the same code compiles three times against three different MC mapping JARs.
+// Each include is one MC-version-targeted Fabric jar. A module directory holds only gradle.properties; the root
+// build.gradle applies gradle/mc-module.gradle to it, and the common source at /common/src/main/java is compiled
+// against that module's Minecraft jar. Comment an include out to disable a version: scripts/check-mc-versions.sh
+// and scripts/list-modules.ps1 read these lines to decide which versions are covered and built.
 include "mc-1.20"
 include "mc-1.20.1"
 include "mc-1.20.2"
@@ -32,7 +33,10 @@ include "mc-1.21.7"
 include "mc-1.21.8"
 include "mc-1.21.9"
 include "mc-1.21.10"
-// 1.21.11 is disabled: fabric-content-registries-v0 in fabric-api 0.141.4+1.21.11
-// trips Loom 1.11.8's javadoc-intermediary-namespace check. Module dir is on disk
-// for later retry when Loom or Fabric ships a compatible combination.
-//include "mc-1.21.11"
+include "mc-1.21.11"
+include "mc-26.1"
+include "mc-26.1.1"
+include "mc-26.1.2"
+include "mc-26.2"
+include "mc-26.3"
+include "mc-26.4"

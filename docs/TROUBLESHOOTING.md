@@ -17,7 +17,7 @@ Start with three things: what Minecraft says on screen, the status at the top of
 | No **Network** button on **Add Server** | The mod did not load | Check that the jar is in `mods` and that you started the Fabric profile. |
 | **Done** stays grey | Something is missing | Hover over **Done**: it says what, such as "Choose an identity file first" or "Enter your zrok account token". |
 | **Nobody is hosting this server right now.** | The name is right and you may join, but the host's world is not open | Ask the host to open the world, then join again. |
-| zrok: the join fails, and the log shows `zrok2 access to '...' failed` | The host's world is set to **Only These Emails** and your account is not on the list, or the share name is wrong | Send the host your zrok account email, or check the name. |
+| zrok: the join fails, and the log shows `zrok2 access to '...' failed` | The host's world is set to **Only These Emails** and your account is not on the list, or the share name is wrong | Send the host your zrok account email, or check the name. After the host adds you and hosts again, wait 30 seconds before you join: the mod does not ask zrok again sooner. |
 | OpenZiti: "Couldn't connect" right away | Wrong service name, or your identity may not dial the service | Check the spelling, then run [policy-advisor](#check-permissions-with-policy-advisor). |
 | The identity file shows "(not found)" or an enrollment error | The file moved, or the `.jwt` was used before | Choose the file again. A used `.jwt` cannot be enrolled twice; choose the `.json` it made, in `config/openziti/`, or ask for a new `.jwt`. |
 | **zrok setup failed** | The account token is wrong, or zrok could not be reached | Copy the token again from your account page at zrok.io. The reason is also on the settings screen's red **zrok2:** line. |
@@ -33,14 +33,14 @@ Start with three things: what Minecraft says on screen, the status at the top of
 | **Start OpenZiti World** or **Start zrok World** stays grey | Something is missing | Hover over it: it says what. A share name may use lowercase letters, digits, and dashes, up to 27. |
 | Chat: `OpenZiti hosting failed: ...` | The identity may not bind the service, or the service does not exist | Run [policy-advisor](#check-permissions-with-policy-advisor) on the host identity; it needs `Bind: Y`. |
 | Chat: `zrok hosting failed: ...` | See the `zrok2` table below | |
-| Log shows `Closing vanilla TCP listener(s)` | Expected | The world listens only on OpenZiti or zrok. Pick **Network: LAN** to open it on the local network instead. |
+| Log shows `Binding Minecraft server to ... (no TCP listener)` | Expected | The world listens only on OpenZiti or zrok. Pick **Network: LAN** to open it on the local network instead. |
 | Dedicated server: `OpenZiti server is enabled but serviceName is empty` | No service name | Set `serviceName` in `config/openziti.json`. |
 
 ## zrok
 
 | What you see | Fix |
 | --- | --- |
-| `no zrok2 environment at ...` | Paste your account token on **Open to LAN** or **Add Server** with **Network: zrok**. A dedicated server takes `zrok2AccountToken` in `config/openziti.json`. See [ZROK2.md](ZROK2.md#set-up). |
+| `no zrok2 environment at ...` | Paste your account token on **Open to LAN** (on 26.x, **Host on OpenZiti / zrok...**) or **Add Server** with **Network: zrok**. A dedicated server takes `zrok2AccountToken` in `config/openziti.json`. See [ZROK2.md](ZROK2.md#set-up). |
 | `share ... belongs to another environment` | The share was made on another computer. Host it there, or pick another share name. |
 | `share token ... is taken or not allowed` | Someone has that name. Pick another one. |
 | `is open but the setting says closed` (or the reverse) | Dedicated server only: `zrok2` cannot change this on an existing share. Change the setting back, or set `zrok2RemakeShare` to `true` ([ZROK2.md](ZROK2.md#a-dedicated-server)). |
@@ -60,7 +60,7 @@ A plain TCP connection shows no `[Ziti]` lines.
 **Reconnect**, in the top left corner of the pause menu while you are on an OpenZiti or zrok server, disconnects and
 joins the same server again over a new connection, which picks the router again.
 
-**Network debug**, in the mod's settings, logs the OpenZiti SDK at DEBUG, including every router it measured and the
+**Network Debug**, in the mod's settings, logs the OpenZiti SDK at DEBUG, including every router it measured and the
 one each connection picked. It takes effect when you save. Turn it off again when you are done; the log grows fast.
 
 ## Check permissions with policy-advisor
@@ -86,6 +86,9 @@ OKAY : client-mc (1) -> openziti-mc (1) Common Routers: (1/1) Dial: Y Bind: N
 
 The mod writes its lines, and the OpenZiti SDK's, to `logs/openziti-mc.log` in the Minecraft folder. Minecraft's
 `logs/latest.log` has them too, with everything else.
+
+Before you post a log, remove your friends' emails (the mod logs who it granted and revoked on a zrok share) and,
+for an Only These Emails share, the share name.
 
 | Launcher | Minecraft folder |
 | --- | --- |

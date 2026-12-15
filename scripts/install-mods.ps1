@@ -17,12 +17,15 @@
 
     No Modrinth account or token required -- the public REST API is used.
 
-    OpenZiti MC ships one jar per supported Minecraft version. The installer picks
-    the jar named "*.mc{MinecraftVersion}.jar" from the GitHub release assets.
+    OpenZiti MC ships one jar per band of Minecraft versions (from 0.5.0, e.g.
+    openziti-mc-0.5.0.mc1.20-1.20.4.jar; older releases had one jar per version,
+    openziti-mc-0.4.1.mc1.21.4.jar). The installer picks the release asset whose
+    band covers MinecraftVersion.
 
 .PARAMETER MinecraftVersion
-    Minecraft version. Must be one of the targets a release was built for
-    (1.20 to 1.21.10 as of v0.4.x). Default 1.20.1.
+    Minecraft version. Must be covered by one of the release's jars (0.5.0:
+    1.20 to 1.21.11, and 26.1 to 26.4). Default: the newest version the release
+    covers (26.4 for 0.5.0).
 
 .PARAMETER ModsDir
     Target mods directory. Default %APPDATA%\.minecraft\mods (Mojang launcher default).
@@ -57,7 +60,7 @@
 
 [CmdletBinding()]
 param(
-    [string] $MinecraftVersion = "1.20.1",
+    [string] $MinecraftVersion = "",
     [string] $ModsDir          = (Join-Path $env:APPDATA ".minecraft\mods"),
     [string] $ConfigDir        = (Join-Path $env:APPDATA ".minecraft\config"),
     [string] $OpenZitiVersion  = "",
@@ -83,13 +86,13 @@ function Ask([string]$prompt, [string]$default) {
 
 Write-Host ""
 Write-Host "OpenZiti MC installer" -ForegroundColor Green
-Write-Host "Downloads OpenZiti MC + its three Fabric dependencies into your"
+Write-Host "Downloads OpenZiti MC + the four required Fabric dependencies into your"
 Write-Host "Minecraft mods folder. Press Enter at any prompt to accept the default."
 
 # -- Inputs ------------------------------------------------------------------
 
 Write-Banner "Settings"
-$MinecraftVersion = Ask "Minecraft version" $MinecraftVersion
+$MinecraftVersion = Ask "Minecraft version (blank = the newest one OpenZiti MC supports)" $MinecraftVersion
 $ModsDir          = Ask "Mods directory"    $ModsDir
 $OpenZitiVersion  = Ask "OpenZiti MC version (blank = latest)" $OpenZitiVersion
 
@@ -101,7 +104,7 @@ if (-not (Test-Path $ModsDir)) {
 
 # -- Resolve versions --------------------------------------------------------
 
-Write-Banner "Resolving latest versions for $MinecraftVersion + Fabric"
+Write-Banner "Resolving latest versions"
 
 $plan = @()
 
@@ -114,21 +117,48 @@ try {
         "https://api.github.com/repos/dovholuknf/openziti-mc/releases/latest"
     }
     $ghRelease = Invoke-RestMethod -Uri $url -UseBasicParsing
-    # Asset names: openziti-mc-{version}.mc{minecraftVersion}.jar (v0.3.1+). GitHub
-    # sanitizes "+" to "." in asset filenames, so we use "." as the separator across
-    # local builds, GitHub Releases, and Modrinth so everything matches.
-    # v0.3.0 shipped with the sanitized ".mc" form too (GitHub did the rewrite), so the
-    # same glob also catches v0.3.0 assets. Pre-v0.3.0 releases (v0.2.x) used
-    # openziti-fabric-*.jar and were 1.20.1-only.
-    $assetMatch    = "openziti-mc-*.mc${MinecraftVersion}.jar"
-    $legacyMatch   = if ($MinecraftVersion -eq "1.20.1") { "openziti-fabric-*.jar" } else { $null }
-    $asset = $ghRelease.assets `
-        | Where-Object { ($_.name -like $assetMatch -or ($legacyMatch -and $_.name -like $legacyMatch)) `
-                          -and $_.name -notlike "*-sources.jar" `
-                          -and $_.name -notlike "*-dev-shadow.jar" } `
-        | Select-Object -First 1
+    # Asset names: openziti-mc-{version}.mc{first}-{last}.jar for a band of Minecraft
+    # versions (v0.5.0+), openziti-mc-{version}.mc{minecraftVersion}.jar for one
+    # version (v0.3.0 to v0.4.x). GitHub sanitizes "+" to "." in asset filenames, so
+    # "." is the separator across local builds, GitHub Releases, and Modrinth.
+    # Pre-v0.3.0 releases (v0.2.x) used openziti-fabric-*.jar and were 1.20.1-only.
+    # A band covers every release from first to last, e.g. 1.20-1.20.4 covers 1.20.2.
+    function ConvertTo-McVersion([string]$v) {
+        $p = @($v.Split('.') | ForEach-Object { [int]$_ })
+        while ($p.Count -lt 3) { $p += 0 }
+        return [version]::new($p[0], $p[1], $p[2])
+    }
+    $bandPattern = '^openziti-mc-.+?\.mc(\d+(?:\.\d+)*)(?:-(\d+(?:\.\d+)*))?\.jar$'
+    if (-not $MinecraftVersion) {
+        # The newest Minecraft version any jar of this release covers: the highest band end.
+        $newest = $null
+        foreach ($a in $ghRelease.assets) {
+            if ($a.name -notmatch $bandPattern) { continue }
+            $last = if ($matches[2]) { $matches[2] } else { $matches[1] }
+            if (-not $newest -or (ConvertTo-McVersion $last) -gt (ConvertTo-McVersion $newest)) { $newest = $last }
+        }
+        if (-not $newest) { throw "Release $($ghRelease.tag_name) has no OpenZiti MC jar. Pass -MinecraftVersion." }
+        $MinecraftVersion = $newest
+    }
+    Write-Host "Minecraft $MinecraftVersion + Fabric"
+    $want = ConvertTo-McVersion $MinecraftVersion
+    $asset = $null
+    foreach ($a in $ghRelease.assets) {
+        if ($a.name -notmatch $bandPattern) { continue }
+        $first = $matches[1]
+        $last = if ($matches[2]) { $matches[2] } else { $first }
+        if ((ConvertTo-McVersion $first) -le $want -and $want -le (ConvertTo-McVersion $last)) {
+            $asset = $a
+            break
+        }
+    }
+    if (-not $asset -and $MinecraftVersion -eq "1.20.1") {
+        $asset = $ghRelease.assets | Where-Object { $_.name -like "openziti-fabric-*.jar" -and
+            $_.name -notlike "*-sources.jar" -and $_.name -notlike "*-dev-shadow.jar" } | Select-Object -First 1
+    }
     if (-not $asset) {
-        throw "No OpenZiti MC jar for MC $MinecraftVersion in release $($ghRelease.tag_name). Tried filename patterns: '$assetMatch'$(if ($legacyMatch) { ", '$legacyMatch'" })."
+        $names = ($ghRelease.assets | ForEach-Object { $_.name }) -join ", "
+        throw "No OpenZiti MC jar covers MC $MinecraftVersion in release $($ghRelease.tag_name). Assets: $names."
     }
     $plan += [PSCustomObject]@{
         source   = "GitHub"

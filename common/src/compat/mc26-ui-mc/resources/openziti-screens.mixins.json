@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "package": "org.openziti.minecraft.screens.mixin",
+  "plugin": "org.openziti.minecraft.screens.ScreensMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "ConnectionAccessor",
+    "PlayerListAdmitMixin"
+  ],
+  "client": [
+    "ConnectScreenMixin",
+    "DebugScreenOverlayMixin",
+    "EditServerScreenMixin",
+    "EditServerScreenRenderMixin",
+    "IntegratedServerPublishAccessor",
+    "PauseScreenMixin",
+    "PublishServerMixin",
+    "ServerDataMixin",
+    "ServerListenersAccessor",
+    "ServerStatusPingerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
