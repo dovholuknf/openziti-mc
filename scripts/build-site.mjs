@@ -47,6 +47,7 @@ const pages = [
   { src: "docs/USAGE.md", out: "usage.html", nav: "Guide" },
   { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
   { src: "docs/HOSTING.md", out: "hosting.html", nav: "OpenZiti" },
+  { src: "docs/SERVER-GUIDE.md", out: "server-guide.html", nav: "Server" },
   { src: "docs/SETUP.md", out: "setup.html" },
   { src: "docs/TROUBLESHOOTING.md", out: "troubleshooting.html", nav: "Help" },
   { src: "docs/FAQ.md", out: "faq.html", nav: "FAQ" },
