@@ -30,15 +30,20 @@ public abstract class ServerNameResolverMixin {
             ServerAddress address,
             CallbackInfoReturnable<Optional<ResolvedServerAddress>> cir) {
         String service = address.getHost();
-        DialPlan.Target target = DialPlan.lookup(service);
+        DialPlan.Target target = DialPlan.take(service);
         if (target.network() == Network.INTERNET) return;
+        if (DialPlan.skipPing(target)) {
+            // Not resolved, not dialed: the entry has no Network, and the list says so.
+            cir.setReturnValue(Optional.empty());
+            return;
+        }
         ZitiMc.LOG.info("Resolving '{}' as {} service", service, target.network().hostLabel);
         cir.setReturnValue(Optional.of(new ResolvedServerAddress() {
             @Override public String getHostName() { return service; }
             @Override public String getHostIp() { return "127.0.0.1"; }
             @Override public int getPort() { return 0; }
             @Override public InetSocketAddress asInetSocketAddress() {
-                return new ZitiSocketAddress(service, target.network(), target.identity());
+                return new ZitiSocketAddress(service, target.network(), target.identity(), target.refusal());
             }
         }));
     }

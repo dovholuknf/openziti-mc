@@ -19,9 +19,8 @@ final class Zrok2Limits {
 
     enum Op { ENABLE, SHARE, ACCESS }
 
-    /** myzrok.io free plan, from https://zrok.io/pricing/. Self-hosted controllers set their own. */
-    static final String FREE_PLAN = "The free myzrok.io plan allows 25 environments, 50 shares, 50 private access"
-        + " frontends and 5 GB of data per 24 hours.";
+    /** Plans and self-hosted controllers set their own limits, so no number is quoted here. */
+    static final String FREE_PLAN = "Your plan's limits are listed in the zrok web console.";
 
     private Zrok2Limits() {}
 
@@ -61,7 +60,8 @@ final class Zrok2Limits {
                     return "This computer's zrok environment no longer exists in your account (it was deleted in"
                         + " the zrok web console). Move the zrok2 folder (zrok2Root, default ~/.zrok2) aside, keeping"
                         + " its apiEndpoint setting if you use your own zrok, then restart the game and enter"
-                        + " your zrok enable token on the Add Server screen, or run `zrok2 enable`, to make a new one.";
+                        + " your zrok enable token in the game (Add Server, Open to LAN, or Host on OpenZiti /"
+                        + " zrok... on 26.x), or run `zrok2 enable`, to make a new one.";
                 }
                 if (status == 401 && Boolean.TRUE.equals(tokenWorks)) {
                     return "zrok refused to make the share: your account is at its share limit, or over its data"
@@ -76,16 +76,14 @@ final class Zrok2Limits {
                         + " last 24 hours. Ask the host to wait, or try again later.";
                 }
                 if (Boolean.TRUE.equals(shareExists)) {
-                    return "zrok refused the join: this share already has the most private accesses it allows"
-                        + " (50 on the free plan). Each account removes the accesses it made (`zrok2 delete access`), so friends must remove their own old ones, or use a plan with more.";
+                    return "zrok refused the join: this share already has the most private accesses it allows. Each account removes the accesses it made (`zrok2 delete access`), so friends must remove their own old ones, or use a plan with more.";
                 }
                 // Not one of this account's shares: zrok gives the same 404 for a missing share and for a
                 // host-side limit, so say both.
                 return "zrok said not found for this share. Either the name is wrong, the host's share is gone, or"
                     + " the host is over a limit (too many accesses, or their 24-hour data limit)."
                     + " Check the name with the host, then try again later.";
-            default:
-                return null;
         }
+        throw new AssertionError(op);
     }
 }

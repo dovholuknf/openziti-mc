@@ -1,12 +1,12 @@
 package org.openziti.minecraft.voice.svc;
 
+import org.openziti.minecraft.ModLog;
 import de.maxhenkel.voicechat.api.ClientVoicechatSocket;
 import de.maxhenkel.voicechat.api.RawUdpPacket;
 import io.netty.channel.Channel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
-import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.address.ZitiSocketAddress;
 import org.openziti.minecraft.voice.VoiceAddress;
 
@@ -25,12 +25,12 @@ final class VoiceClientHook {
     static ClientVoicechatSocket socketForCurrentServer() {
         Object remote = currentRemote();
         if (remote instanceof ZitiSocketAddress server) {
-            ZitiMc.LOG.info("Voice chat goes over {} service '{}'", server.getNetwork().hostLabel,
+            ModLog.LOG.info("Voice chat goes over {} service '{}'", server.getNetwork().hostLabel,
                 server.getServiceName());
             return new ZitiVoiceClientSocket(server);
         }
-        if (remote != null || !VoiceAddress.zitiConnectionOpen()) return null;
-        ZitiMc.LOG.warn("Voice chat is off: this game is connected over OpenZiti/zrok but its voice tunnel cannot "
+        if (remote != null || !VoiceAddress.zitiConnectionOpen(playChannel())) return null;
+        ModLog.LOG.warn("Voice chat is off: this game is connected over OpenZiti/zrok but its voice tunnel cannot "
             + "be set up");
         return new ClosedSocket();
     }
@@ -38,7 +38,18 @@ final class VoiceClientHook {
     /** True when this game is connected over OpenZiti or zrok (or may be, when the connection cannot be read). */
     static boolean overZiti() {
         Object remote = currentRemote();
-        return remote instanceof ZitiSocketAddress || (remote == null && VoiceAddress.zitiConnectionOpen());
+        return remote instanceof ZitiSocketAddress || (remote == null && VoiceAddress.zitiConnectionOpen(playChannel()));
+    }
+
+    /** The play connection's channel; null when there is none or it cannot be read. */
+    private static Channel playChannel() {
+        try {
+            ClientPacketListener listener = Minecraft.getInstance().getConnection();
+            Connection connection = listener != null ? listener.getConnection() : null;
+            return connection != null ? VoiceAddress.channelOf(connection) : null;
+        } catch (Exception | LinkageError t) {
+            return null;
+        }
     }
 
     /** The game connection's remote address; null when there is none or it cannot be read. */
@@ -49,8 +60,8 @@ final class VoiceClientHook {
             Channel channel = connection != null ? VoiceAddress.channelOf(connection) : null;
             return channel != null ? channel.remoteAddress()
                 : connection != null ? connection.getRemoteAddress() : null;
-        } catch (Throwable t) {
-            ZitiMc.LOG.warn("Could not tell how this game is connected: {}", t.toString());
+        } catch (Exception | LinkageError t) {
+            ModLog.LOG.warn("Could not tell how this game is connected: {}", t.toString());
             return null;
         }
     }

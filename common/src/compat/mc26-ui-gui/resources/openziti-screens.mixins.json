@@ -17,7 +17,6 @@
     "PauseScreenMixin",
     "PublishServerScopeMixin",
     "ServerDataMixin",
-    "ServerListenersAccessor",
     "ServerStatusPingerMixin"
   ],
   "injectors": {

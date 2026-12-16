@@ -5,7 +5,6 @@ import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import org.openziti.minecraft.net.DialPlan;
-import org.openziti.minecraft.net.Network;
 import org.openziti.minecraft.net.NetworkHolder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,9 +21,11 @@ public abstract class ConnectScreenMixin {
                                                  @Local(argsOnly = true) ServerData data) {
         if (data == null) return;
         NetworkHolder h = (NetworkHolder) data;
-        // An entry without a saved network (Direct Connect, or saved before the mod stored one) is
-        // guessed from the full address, so "myserver:25565" stays Internet / LAN.
-        Network network = h.openziti$network() != null ? h.openziti$network() : DialPlan.guess(data.ip);
-        DialPlan.register(address.getHost(), network, h.openziti$identity());
+        // An entry without a saved network (Direct Connect, or saved before the mod stored one) is judged from the
+        // full address, so "myserver:25565" stays Internet / LAN and a bare "myserver" is refused.
+        DialPlan.Target target = h.openziti$network() != null
+            ? new DialPlan.Target(h.openziti$network(), h.openziti$identity())
+            : DialPlan.unsaved(data.ip, h.openziti$identity());
+        DialPlan.register(address.getHost(), target);
     }
 }

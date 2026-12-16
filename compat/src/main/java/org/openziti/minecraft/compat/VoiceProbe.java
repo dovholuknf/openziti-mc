@@ -102,7 +102,7 @@ public final class VoiceProbe implements VoicechatPlugin {
             channel.flush();
             encoder.close();
             CompatChecks.LOG.info("compat voice: sent {} tone frames to {}", FRAMES, connection.getPlayer().getUuid());
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.LOG.warn("compat voice: tone failed: {}", t.toString());
         }
     }
@@ -114,7 +114,7 @@ public final class VoiceProbe implements VoicechatPlugin {
                 .invoke(null);
             Object connection = client.getClass().getMethod("getConnection").invoke(client);
             return connection.getClass().getMethod("getSocket").invoke(connection);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.LOG.warn("compat voice: cannot read the voice connection's socket: {}", t.toString());
             return null;
         }
@@ -126,7 +126,7 @@ public final class VoiceProbe implements VoicechatPlugin {
             "org.openziti.minecraft.voice.svc.ZitiVoiceClientSocket")) return -1;
         try {
             return ((Number) socket.getClass().getMethod("framesIn").invoke(socket)).longValue();
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return -1;
         }
     }
@@ -134,8 +134,8 @@ public final class VoiceProbe implements VoicechatPlugin {
     /** VoiceHost.tunnels() in the mod under test, through reflection. */
     private static Object tunnels() {
         try {
-            return Class.forName("org.openziti.minecraft.voice.VoiceHost").getMethod("tunnels").invoke(null);
-        } catch (Throwable t) {
+            return ModApi.call("voice.VoiceHost", "tunnels");
+        } catch (Exception | LinkageError t) {
             return "n/a (" + t.getClass().getSimpleName() + ")";
         }
     }

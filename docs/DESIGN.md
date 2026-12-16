@@ -2,7 +2,7 @@
 
 How the mod carries Minecraft (Java Edition) over [OpenZiti](https://openziti.io). Written for contributors. For a
 narrative version, see [BLOG.md](BLOG.md); for zrok's control plane, see
-[docs/blog-zrok2-control-plane.md](blog-zrok2-control-plane.md).
+[ZROK2.md](ZROK2.md).
 
 ## Goals
 
@@ -77,16 +77,20 @@ custom key `openziti:game_versions`, which `scripts/publish.ps1` reads to tag th
 
 | Band | Built on | Java | OpenZiti SDK |
 | --- | --- | --- | --- |
-| 1.20 to 1.20.4 | 1.20.1 | 17 | 0.28.1-ozmc.1 (0.28.1 is the last release on Java 17) |
-| 1.20.5 to 1.21.11 | 1.20.5 | 21 | 0.36.0-ozmc.2 (0.33.1 could not log in to OpenZiti v2 controllers) |
-| 26.1 to 26.1.2 | 26.1 | 25 | 0.36.0 (upstream) |
-| 26.2 | 26.2 | 25 | 0.36.0 (upstream) |
-| 26.3 | 26.3 | 25 | 0.36.0 (upstream) |
-| 26.4 | 26.4 | 25 | 0.36.0 (upstream) |
+| 1.20 to 1.20.4 | 1.20.1 | 17 | 0.28.1-ozmc.2 (0.28.1 is the last release on Java 17) |
+| 1.20.5 to 1.21.11 | 1.20.5 | 21 | 0.36.1-ozmc.1 (0.33.1 could not log in to OpenZiti v2 controllers) |
+| 26.1 to 26.1.2 | 26.1 | 25 | 0.36.1 (upstream) |
+| 26.2 | 26.2 | 25 | 0.36.1 (upstream) |
+| 26.3 | 26.3 | 25 | 0.36.1 (upstream) |
+| 26.4 | 26.4 | 25 | 0.36.1 (upstream) |
 
 26.x ships named classes with no intermediary names, so one jar cannot adapt across its minors at run time as the 1.x
 jars do: each 26.x minor gets its own jar, built from `common/` plus its `common/src/compat/mc26*` dirs, with the
 common files those replace listed in `common_exclude`. 0.5.1 is to cut 26.x to one jar (see [TODO.md](TODO.md)).
+
+26.x uses the upstream SDK, not the patched one, because the patched builds exist only for the 0.28.1 and 0.36.1 lines
+and no patched build exists for the Java 25 band. So on 26.x there is no latency router pick, no `ZitiRouters`, and the F3
+router lines stay empty. The gradle switch is `mcVersion.startsWith("26")` in `gradle/mc-module.gradle`.
 
 A version joins a band only after `scripts/compat-test.ps1` passes on it with that band's jar: client and server
 start, every Mixin applies, every reference links, the Network screens render, and a dedicated server or an Open to
@@ -98,11 +102,28 @@ released. The evidence is in `compat/BANDS.md`.
 
 Both bands build against forks of ziti-sdk-jvm, committed as jars under `local-maven/`. The change: the first bind and
 the first dial wait a short settle window (3 seconds for a bind, 1 for a dial), then pick the edge router with the
-lowest measured latency instead of whichever answered first. 0.36.0-ozmc.2 binds on every router it can reach and
-picks the dial router; 0.28.1-ozmc.1 has one terminator, so its bind picks one router. Every pick is logged (INFO, with
+lowest measured latency instead of whichever answered first. 0.36.1-ozmc.1 binds on every router it can reach and
+picks the dial router; 0.28.1-ozmc.2 has one terminator, so its bind picks one router. Every pick is logged (INFO, with
 the candidates at DEBUG). `org.openziti.ZitiRouters` exposes `entryRouter(connection)` and `boundRouters(server)`,
 which the F3 lines use. A router on the player's own LAN wins on latency, so traffic between two games in one house
 stays there. `-PupstreamZiti` builds against upstream instead.
+
+Netty channel fix: ziti-sdk-jvm 0.36.1 (openziti/ziti-sdk-jvm#833) gives each `ZitiChannel` one config, so
+`setAutoRead(false)` holds, and keeps data received before a remote close readable. Minecraft needs both: it turns
+autoRead off at each protocol change, and a refused join ends with the server's disconnect packet and an immediate
+close. 0.28.1 has the bug, so `0.28.1-ozmc.2` carries the same change (six lines). The mod no longer works around
+either in a Mixin.
+
+Source of the patch: the jars are built from upstream `openziti/ziti-sdk-jvm` at tags 0.36.1 and 0.28.1 plus the change
+above. Their manifests record the build revision, and the poms still name upstream in `<scm>`:
+
+| Jar | Build revision | Branch (in the `ziti-sdk-jvm` checkout the jars were built from) |
+| --- | --- | --- |
+| `0.36.1-ozmc.1` | `70e53b6` | `ozmc-0.36.1` (`claude/router-pick-ozmc2`'s three commits on the 0.36.1 tag) |
+| `0.28.1-ozmc.2` | `f8f581b` | `ozmc-0.28.1` (`claude/router-pick-0.28.1` plus the #833 backport) |
+
+Those branches have not been pushed to a public fork, so the patch is not yet reproducible from GitHub. To audit a
+jar, read `Build-Revision` in its `META-INF/MANIFEST.MF`. Publishing the two branches to a fork is still to do.
 
 ## Key types
 
@@ -117,7 +138,7 @@ public interface IdentityProvider {
 ```
 
 `FileIdentityProvider(Path)` is the only implementation. It loads an enrolled `.json`. A `.jwt` chosen on a screen is
-enrolled first by `ZitiEnroll` and saved as a `.json` in `config/openziti/` (`IdentityFiles`); a used `.jwt` gets an
+enrolled first by `ZitiEnroll` and saved as a `.json` in `config/openziti/` (`JwtEnrollment`); a used `.jwt` gets an
 error that names the `.json` it made before, if there is one. For zrok the path is the `zrok2` environment's identity,
 `~/.zrok2/identities/environment.json`.
 
@@ -127,15 +148,17 @@ Holds the config and the contexts: one `ZitiContext` per OpenZiti identity file,
 startup a daemon thread warms up the default ones, so the first dial does not race the SDK's sign-in. The zrok context
 is reloaded when a new access or a remade share adds a permission the SDK has not seen yet; a context with a bound
 listener is kept. `hostNetwork` decides what a server listens on: the choice from **Open to LAN** for that one world,
-or for a dedicated server and `/publish`, `serverEnabled` and `zrok2Mode` in the config.
+or for a dedicated server and `/publish`, `serverEnabled` and `serverNetwork` in the config (the legacy `zrok2Mode` key, which the mod writes as `false` and never changes, is only read as a fallback when
+`serverNetwork` is blank).
 
 ### `Network` and `DialPlan`
 
 `Network` is `INTERNET`, `OPENZITI`, or `ZROK`. Each server entry stores its network, and for OpenZiti its identity
 file, in `servers.dat` as extra keys vanilla ignores (`ServerDataMixin`). Before a join or a ping, the screen Mixins
 register the entry's network in `DialPlan` by host, because `ServerNameResolver` only sees the host. An entry with no
-saved network (Direct Connection, or saved before 0.5.0) is guessed from the whole address: a valid `ozmc-` token is
-zrok, a name that `ZitiServiceAddress` accepts is OpenZiti (zrok if `zrok2Mode` is on), and anything else is TCP.
+saved network (Direct Connection, or saved before 0.5.0) is judged from the whole address: a valid `ozmc-` token is
+zrok, a name that `ZitiServiceAddress` accepts is refused (the join fails and says to pick a Network) and anything
+else is TCP. A refused entry reaches `ConnectionMixin` as a `ZitiSocketAddress` carrying the refusal.
 
 ### `ZitiServiceAddress`
 
@@ -160,6 +183,20 @@ Disconnect and joins the same entry again.
 `Zrok2Client` (REST calls), `Zrok2Environment` (the `~/.zrok2` folder in the CLI's layout), `Zrok2Mode` (enable,
 access, reserve share, sync friends, clean up), `Zrok2Ledger` (what this game made, for cleanup after a crash), and
 `Zrok2Tokens` (share names and the `ozmc-` prefix). See [ZROK2.md](ZROK2.md).
+
+## Bridging Minecraft versions
+
+One rule decides how code reaches a Minecraft API that differs between versions:
+
+1. A type or signature that changed (a class replaced, an argument added): a **compat source directory**
+   (`common/src/compat/<name>`), picked per module by `gradle/mc-module.gradle`, so each version compiles its own file.
+2. A name that changed and nothing else: **`compat.Intermediary`** (method handles by intermediary name, used by
+   `Cycles`, `Gfx`, `Nbt` and `Toasts`).
+3. A Mixin that must hit one method on every version lists each name in `@Inject(method = {...})`.
+4. Reflection by plain name is for a method that exists on some versions only and is found once, in a static field
+   (`VANILLA_UNPUBLISH`), never inside a call.
+
+New ad-hoc reflection needs a reason in a comment; the default is the first two.
 
 ## Mixins
 
@@ -187,7 +224,6 @@ rather than rewriting methods, to keep conflicts with other networking mods smal
   "identityPath": "config/openziti/identity.json",
   "serverEnabled": false,
   "serviceName": "openziti-mc",
-  "zrok2Mode": false,
   "zrok2Root": "",
   "zrok2AccountToken": "",
   "zrok2ApiEndpoint": "",
@@ -302,7 +338,9 @@ implementations). Tests: `VoiceDemuxTest` (JUnit, routing and framing); live: `s
 ## Decisions
 
 - **TCP listener when hosting over OpenZiti:** never opened. The server is OpenZiti only, with no dual listener.
-- **Address detection:** saved per server entry since 0.5.0, guessed from the address only for entries without one. A
+- **Address detection:** saved per server entry since 0.5.0, judged from the address only for entries without one: a token is zrok, a one-word name is refused, the rest is TCP. A
   `ziti:` prefix mode existed early and was removed.
 - **Netty:** not bundled. A bundled Netty 4.1 broke the 1.21.11 server, which ships 4.2.
 - **Netty compatibility:** `ziti-netty` links against the Netty in every supported Minecraft version.
+- **servers.dat upgrade:** `ServerListFile` reads and writes the NBT by hand, not with `NbtIo`, because `NbtIo`'s
+  signatures differ between 1.20.1 and 26.x and the upgrade code is shared source.

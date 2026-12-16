@@ -5,7 +5,6 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The wire format that carries Simple Voice Chat's UDP datagrams over the same OpenZiti service (or zrok share) as
@@ -24,7 +23,6 @@ public final class VoiceTunnel {
     public static final int MAX_DATAGRAM = 4096;
 
     /** Datagrams this game received through a voice tunnel as a client; the live test checks voice used it. */
-    public static final AtomicLong CLIENT_FRAMES_IN = new AtomicLong();
 
     private VoiceTunnel() {}
 

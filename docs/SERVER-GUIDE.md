@@ -158,8 +158,8 @@ The file it wrote holds every setting with its default:
   "identityPath": "config/openziti/identity.json",
   "serverEnabled": false,
   "serviceName": "openziti-mc",
-  "zrok2Mode": false,
   "serverNetwork": "",
+  "zrok2Mode": false,
   "zrok2Root": "",
   "zrok2AccountToken": "",
   "zrok2ApiEndpoint": "",
@@ -173,13 +173,20 @@ The file it wrote holds every setting with its default:
 }
 ```
 
+Vanilla servers 26.3 and 26.4 write `white-list=true` in a new `server.properties`, so even you are refused with
+`You are not white-listed on this server!` until you are on the list. Before the first join, run
+`whitelist add <player>` in the server console, or set `white-list=false` in `server.properties` and restart.
+Vanilla 1.20.1, 1.21.11, 26.1 and 26.2 write `white-list=false` and need neither.
+
 ## 5. Edit `config/openziti.json`
 
 Edit the server stopped. Change only the keys below and leave the rest as the mod wrote them. Pick one network.
 
 `serverEnabled: true` is what turns hosting on. Then the server listens only on zrok or OpenZiti, and Minecraft's
 TCP port (`server-port`, 25565 by default) is never opened. Which network is picked by `serverNetwork` (`"zrok"` or
-`"openziti"`); when it is blank, as the mod writes it, `zrok2Mode` picks: `true` for zrok, `false` for OpenZiti.
+`"openziti"`); when it is blank, as the mod writes it, the server hosts on OpenZiti. The mod also writes the legacy `"zrok2Mode":
+false` key into a new file and keeps it there. It is a read-only fallback, used only when `serverNetwork` is blank
+(`true` hosts on zrok); the mod never changes its value, and `serverNetwork` wins when it is set.
 
 ### Over zrok
 
@@ -190,7 +197,7 @@ account too. More about zrok in [ZROK2.md](ZROK2.md).
 ```json
 {
   "serverEnabled": true,
-  "zrok2Mode": true,
+  "serverNetwork": "zrok",
   "zrok2AccountToken": "paste-your-account-token-here",
   "zrok2ShareName": "my-server",
   "zrok2ShareOpen": false,
@@ -201,7 +208,7 @@ account too. More about zrok in [ZROK2.md](ZROK2.md).
 | Key | Default | Set it to |
 | --- | --- | --- |
 | `serverEnabled` | `false` | `true`, to host. |
-| `zrok2Mode` | `false` | `true`, to host on zrok (or set `"serverNetwork": "zrok"`). |
+| `serverNetwork` | blank | `"zrok"`, to host on zrok. |
 | `zrok2AccountToken` | blank | Your zrok account token, the first time only. On the next start the mod sets up a zrok environment in `~/.zrok2` of the user running the server and empties this key; the environment keeps its own copy. If that user already ran `zrok2 enable`, leave it blank. |
 | `zrok2ShareName` | blank | The name players type, such as `my-server`: lowercase letters, digits and dashes, up to 27 characters. zrok calls the share `ozmc-my-server`. Blank makes up a random name on first start and saves it here. The same name is reused every start, so players add the server once. |
 | `zrok2ShareOpen` | `false` | `false`: only your zrok account and the emails in `zrok2AccessGrants` can join. `true`: any zrok account that knows the name can join. |
@@ -222,7 +229,7 @@ start and saves the `.json` next to it.
 ```json
 {
   "serverEnabled": true,
-  "zrok2Mode": false,
+  "serverNetwork": "openziti",
   "serviceName": "openziti-mc",
   "identityPath": "config/openziti/identity.json"
 }
@@ -231,7 +238,7 @@ start and saves the `.json` next to it.
 | Key | Default | Set it to |
 | --- | --- | --- |
 | `serverEnabled` | `false` | `true`, to host. |
-| `zrok2Mode` | `false` | Leave `false` (or set `"serverNetwork": "openziti"`). |
+| `serverNetwork` | blank | Leave blank, or set `"openziti"`. |
 | `serviceName` | `openziti-mc` | The OpenZiti service the server binds. Players type this name. |
 | `identityPath` | `config/openziti/identity.json` | The server's identity file, relative to the server folder or a full path. A `.jwt` is enrolled on first start and this key then points at the saved `.json`. |
 
@@ -310,8 +317,8 @@ Take the jar whose band holds your Minecraft version, and run the server with th
 all defaults). Stop the server, edit, start.
 
 **It binds on the wrong network.**
-`serverNetwork` wins over `zrok2Mode`. A config upgraded from 0.4.x has `"serverNetwork": "openziti"`; change it to
-`"zrok"` or blank to host on zrok.
+A blank `serverNetwork` hosts on OpenZiti, or on zrok when the legacy `zrok2Mode` is `true`. A config upgraded from 0.4.x has `"serverNetwork": "openziti"`,
+which wins over `zrok2Mode`; change it to `"zrok"` to host on zrok.
 
 **`zrok is not set up on this computer. Enter your zrok enable token ...`**
 No zrok environment exists for the user that runs the server, and `zrok2AccountToken` is blank. Paste the token
@@ -344,7 +351,7 @@ The server reached the network but no router took the bind. On OpenZiti, check t
 connection and start again.
 
 **`OpenZiti server is enabled but serviceName is empty`**
-Set `serviceName`, or `zrok2Mode` for zrok.
+Set `serviceName`, or set `serverNetwork` to `zrok`.
 
 **A player sees `Nobody is hosting this server right now.`**
 The server is not running, or it failed to bind. Check the log for `Ziti listener bound`.

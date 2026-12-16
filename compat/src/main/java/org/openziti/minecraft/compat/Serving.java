@@ -39,31 +39,53 @@ final class Serving {
         if (!"OPENZITI".equals(network())) return (String) zitiMc("zrok2HostedShare");
         try {
             Object cfg = zitiMc("config");
-            String service = (String) cfg.getClass().getField("serviceName").get(cfg);
-            Object listening = zitiMc("listening");
+            String service = (String) ModApi.get(cfg, "serviceName");
+            Object listening = zitiMcIfPresent("listening"); // gone in 0.5.0
             if (listening instanceof Boolean b) return b ? service : null; // a 0.4.x jar
             // 0.5.0: the listener is bound once the hosted line is the "friends can join" one, not "opening".
-            Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
-            @SuppressWarnings({"unchecked", "rawtypes"})
-            Object openziti = Enum.valueOf((Class) network, "OPENZITI");
-            Object ready = Class.forName("org.openziti.minecraft.ZitiMc").getMethod("howToJoin", network, String.class)
-                .invoke(null, openziti, service);
+            Object ready = ModApi.call(ModApi.ZITI_MC, "howToJoin", ModApi.network("OPENZITI"), service);
             return Boolean.TRUE.equals(zitiMc("hostingOnOverlay")) && ready.equals(zitiMc("hostedHowToJoin"))
                 ? service : null;
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return null;
         }
     }
 
     static String hostError() {
-        return (String) zitiMc("zrok2Error");
+        Object e = zitiMc("zrok2Error");
+        return e == null ? reflectionFailure : (String) e;
     }
 
-    private static Object zitiMc(String method) {
+    /** Why the last reflection onto the mod failed, or null. Reported as a failed check and in {@link #hostError}. */
+    private static volatile String reflectionFailure;
+
+    /**
+     * ZitiMc.<method>() through reflection. When the reflection itself fails (a rename, a missing method) this
+     * records a FAIL and returns null, never a value a caller could mistake for "hosting".
+     */
+    static Object zitiMc(String method) {
+        return call(method, true);
+    }
+
+    /** Like {@link #zitiMc} for a method only older mod jars have: absent is not a failure. */
+    private static Object zitiMcIfPresent(String method) {
+        return call(method, false);
+    }
+
+    private static Object call(String method, boolean required) {
         try {
-            return Class.forName("org.openziti.minecraft.ZitiMc").getMethod(method).invoke(null);
-        } catch (Throwable t) {
-            return "error: " + t;
+            return ModApi.call("ZitiMc", method);
+        } catch (NoSuchMethodException t) {
+            if (!required) return null;
+            return failed(method, t);
+        } catch (Exception | LinkageError t) {
+            return failed(method, t);
         }
+    }
+
+    private static Object failed(String method, Throwable t) {
+        reflectionFailure = "harness cannot reach ZitiMc." + method + "(): " + t;
+        CompatChecks.record("harness-reflection", false, reflectionFailure);
+        return null;
     }
 }

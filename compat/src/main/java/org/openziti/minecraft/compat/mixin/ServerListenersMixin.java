@@ -24,7 +24,7 @@ public abstract class ServerListenersMixin {
             if (added instanceof ChannelFuture f && f.channel() != null) {
                 Listeners.added(f.channel().localAddress(), f.channel().getClass().getName());
             }
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError ignored) {
             // A probe never breaks hosting.
         }
         return added;

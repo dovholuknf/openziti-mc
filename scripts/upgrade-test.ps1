@@ -15,9 +15,6 @@
     rollback  the 0.4.x files copied back from the backup (as a player going back to 0.4.x would), then the new jar
            again: the 0.4.x config is seen despite the marker, a second backup is taken, and the files are upgraded
            again; the server binds and the client joins.
-    pending  an install upgraded by an early 0.5.0 build, which left servers.dat untagged with serversDat "pending" in
-           the marker: the untagged 0.4.x servers.dat is put back and the marker set so, then the new jar (no hosting)
-           must tag the list on start and record serversDat "done", with no new backup.
     fresh  the new jar in empty folders: nothing to upgrade, no backup, the marker says "new install".
   Every game closes itself when its check ends; results go to compat/results/upgrade/summary.txt.
 
@@ -34,7 +31,7 @@ param(
     # identity is an OpenZiti identity, with an access for Dial).
     [Parameter(Mandatory)][string]$Service,
     [Parameter(Mandatory)][string]$Identity,
-    [string[]]$Phases = @("old", "new", "again", "rollback", "pending", "fresh"),
+    [string[]]$Phases = @("old", "new", "again", "rollback", "fresh"),
     [int]$TimeoutMinutes = 10,
     [string]$JdkPaths = $env:OPENZITI_COMPAT_JDKS
 )
@@ -220,7 +217,7 @@ if ($Phases -contains "new") {
         Write-Check "new" "$side-identity-untouched" $idSame "config/openziti/identity.json unchanged"
         $cfg = Get-Content (Join-Path $root "$side/config/openziti.json") -Raw | ConvertFrom-Json
         $want = $side -eq "server" ? "openziti" : "internet"
-        $ok = ($cfg.PSObject.Properties.Name -contains "zrok2Mode") -and $cfg.lanNetwork -eq $want -and
+        $ok = ($cfg.PSObject.Properties.Name -contains "lanNetwork") -and $cfg.lanNetwork -eq $want -and
             $cfg.identityPath -eq "config/openziti/identity.json" -and $cfg.serverEnabled -eq ($side -eq "server")
         Write-Check "new" "$side-config-new-format" $ok "lanNetwork=$($cfg.lanNetwork) serverEnabled=$($cfg.serverEnabled) serviceName=$($cfg.serviceName)"
     }
@@ -273,28 +270,6 @@ if ($Phases -contains "rollback") {
     }
     $dat = [IO.File]::ReadAllBytes((Join-Path $root "client/servers.dat"))
     Write-Check "rollback" "servers-dat-tagged" ([Text.Encoding]::ASCII.GetString($dat).Contains("openzitiNetwork")) "servers.dat entry carries openzitiNetwork"
-}
-
-if ($Phases -contains "pending") {
-    $modDir = Join-Path $root "client/config/openziti"
-    $backups = @(Get-ChildItem $modDir -Directory -Filter "backup-0.4.x-*" | Sort-Object Name)
-    Copy-Item (Join-Path $backups[0].FullName "servers.dat") (Join-Path $root "client/servers.dat") -Force
-    $markerPath = Join-Path $modDir "upgrade.json"
-    $m = Get-Content $markerPath -Raw | ConvertFrom-Json
-    # The marker as the early build wrote it: no state, serversDat pending, no count.
-    $m.PSObject.Properties.Remove("state")
-    $m.PSObject.Properties.Remove("serversTagged")
-    $m.serversDat = "pending"
-    Set-Content -NoNewline -Path $markerPath -Value ($m | ConvertTo-Json)
-    $null = Invoke-Pair "pending" $root $NewJar $false @()
-    $m = Get-Content $markerPath -Raw | ConvertFrom-Json
-    Write-Check "pending" "client-marker-done" ($m.serversDat -eq "done") "serversDat=$($m.serversDat) serversTagged=$($m.serversTagged)"
-    $dat = [IO.File]::ReadAllBytes((Join-Path $root "client/servers.dat"))
-    Write-Check "pending" "servers-dat-tagged" ([Text.Encoding]::ASCII.GetString($dat).Contains("openzitiNetwork")) "servers.dat entry carries openzitiNetwork"
-    $n = @(Get-ChildItem $modDir -Directory -Filter "backup-0.4.x-*").Count
-    Write-Check "pending" "client-no-new-backup" ($n -eq $backups.Count) "$n backup folder(s)"
-    $log = Get-Log "pending" "client"
-    Write-Check "pending" "client-log-says-pending" ($log -match "left pending by an earlier upgrade") "pending list tagged and logged"
 }
 
 if ($Phases -contains "fresh") {

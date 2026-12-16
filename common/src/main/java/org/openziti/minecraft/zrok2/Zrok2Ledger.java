@@ -1,11 +1,11 @@
 package org.openziti.minecraft.zrok2;
 
+import org.openziti.minecraft.ModLog;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openziti.minecraft.ZitiMc;
-import org.openziti.minecraft.identity.PrivateFiles;
+import org.openziti.minecraft.io.PrivateFiles;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -39,7 +39,7 @@ final class Zrok2Ledger {
     private final Path file;
     private boolean owned;
     private final Map<String, String> accesses = new LinkedHashMap<>();
-    /** The controller each recorded access was made on, by share token. Absent for accesses of an earlier build. */
+    /** The controller each recorded access was made on, by share token. */
     private final Map<String, String> accessApis = new LinkedHashMap<>();
     private final Map<String, List<String>> grants = new LinkedHashMap<>();
     /** Grants a request may have applied without the mod knowing; revoked like confirmed ones, never skipped as "done". */
@@ -78,14 +78,14 @@ final class Zrok2Ledger {
             FileLock lock = ch.tryLock();
             if (lock == null) {
                 ch.close();
-                ZitiMc.LOG.info("Another game in this folder owns {}; not recording zrok2 resources to disk", file);
+                ModLog.LOG.info("Another game in this folder owns {}; not recording zrok2 resources to disk", file);
                 return new Zrok2Ledger(file, null, false);
             }
             Zrok2Ledger ledger = new Zrok2Ledger(file, ch, true);
             ledger.read();
             return ledger;
         } catch (IOException e) {
-            ZitiMc.LOG.warn("Cannot open {}; not recording zrok2 resources to disk: {}", file, e.getMessage());
+            ModLog.LOG.warn("Cannot open {}; not recording zrok2 resources to disk: {}", file, e.getMessage());
             return new Zrok2Ledger(file, null, false);
         }
     }
@@ -112,7 +112,7 @@ final class Zrok2Ledger {
             } catch (IOException ignored) {
                 // nothing to release
             }
-            ZitiMc.LOG.warn("Cannot lock {}: {}", file, e.getMessage());
+            ModLog.LOG.warn("Cannot lock {}: {}", file, e.getMessage());
             return false;
         }
         lockChannel = ch;
@@ -146,18 +146,8 @@ final class Zrok2Ledger {
         accessApis.clear();
         accessApis.putAll(mineApis);
         write();
-        ZitiMc.LOG.info("This game now owns {}", file);
+        ModLog.LOG.info("This game now owns {}", file);
         return true;
-    }
-
-    /** The environment the previous run recorded its accesses in. Empty when none. */
-    synchronized String leftoverEnvZId() {
-        return envZId;
-    }
-
-    /** What a previous run left behind, keyed by share token. */
-    synchronized Map<String, String> leftoverAccesses() {
-        return Map.copyOf(accesses);
     }
 
     synchronized List<Run> previousRuns() {
@@ -241,8 +231,8 @@ final class Zrok2Ledger {
 
     /** Moves the live accesses of the last run into the unresolved list; they are retried at start. */
     synchronized void archiveAccesses() {
-        // Each keeps the controller that made it; an access from an earlier build has none recorded, and an
-        // orphan with no controller is tried on whichever controller the next start talks to.
+        // Each keeps the controller that made it; an orphan with no controller recorded is tried on
+        // whichever controller the next start talks to.
         accesses.forEach((share, frontend) -> {
             if (!envZId.isEmpty()) orphans.add(new Orphan(envZId, accessApis.getOrDefault(share, ""), share, frontend));
         });
@@ -281,28 +271,11 @@ final class Zrok2Ledger {
 
     /**
      * The access grants the mod last set on a share, or null when it never did. Keyed by
-     * environment and token; a key from before that (a bare token) is read by {@link #bareGrants}.
+     * environment and token.
      */
     synchronized List<String> grants(String shareToken) {
         List<String> g = grants.get(shareToken);
         return g == null ? null : List.copyOf(g);
-    }
-
-    /**
-     * The grants a 0.5.0 pre-release recorded under the bare share token, before grants were keyed by environment,
-     * or null. Such a row does not say which share it was set on (another environment may have reused the token), so
-     * it is only reported to the player, never applied, and is retired by {@link #retireBare} once this game creates
-     * a share with that token.
-     */
-    synchronized List<String> bareGrants(String shareToken) {
-        if (shareToken.contains("/")) return null;
-        List<String> g = grants.get(shareToken);
-        return g == null ? null : List.copyOf(g);
-    }
-
-    /** Drops the bare-token row of {@code shareToken}, once its grants are reconciled or its share is gone. */
-    synchronized void retireBare(String shareToken) {
-        if (!shareToken.contains("/") && grants.remove(shareToken) != null) write();
     }
 
     /** Grants a request may have applied; see {@link #maybeGrants}. */
@@ -389,10 +362,7 @@ final class Zrok2Ledger {
             if (envZId.isEmpty() && o.has("envZId")) envZId = o.get("envZId").getAsString();
             if (o.has("runs")) {
                 for (JsonElement v : o.getAsJsonArray("runs")) {
-                    if (v.isJsonPrimitive()) {
-                        // Written by an earlier build: only the id is known. Kept so the overview can still match it.
-                        addNew(runs, new Run(v.getAsString(), "", "", 0));
-                    } else if (v.isJsonObject()) {
+                    if (v.isJsonObject()) {
                         JsonObject r = v.getAsJsonObject();
                         addNew(runs, new Run(Zrok2Environment.string(r, "id"), Zrok2Environment.string(r, "env"),
                             Zrok2Environment.string(r, "api"), r.has("at") ? r.get("at").getAsLong() : 0));
@@ -401,13 +371,7 @@ final class Zrok2Ledger {
             }
             if (o.has("pendingShares")) {
                 for (JsonElement v : o.getAsJsonArray("pendingShares")) {
-                    if (v.isJsonPrimitive()) {
-                        // Written by an earlier build: "env/token", no per-create marker. Kept for manual clean-up.
-                        String key = v.getAsString();
-                        int slash = key.indexOf('/');
-                        addNew(pending, new Pending(slash < 0 ? "" : key.substring(0, slash),
-                            slash < 0 ? key : key.substring(slash + 1), "", "", 0));
-                    } else if (v.isJsonObject()) {
+                    if (v.isJsonObject()) {
                         JsonObject r = v.getAsJsonObject();
                         addNew(pending, new Pending(Zrok2Environment.string(r, "env"), Zrok2Environment.string(r, "token"),
                             Zrok2Environment.string(r, "marker"), Zrok2Environment.string(r, "api"),
@@ -429,15 +393,6 @@ final class Zrok2Ledger {
                     maybeGrants.putIfAbsent(e.getKey(), emails);
                 }
             }
-            if (o.has("accessRows")) {
-                // Written by a 0.5.0 development build: one row per access, each with its environment.
-                for (JsonElement v : o.getAsJsonArray("accessRows")) {
-                    JsonObject r = v.getAsJsonObject();
-                    Orphan a = new Orphan(Zrok2Environment.string(r, "env"), "", Zrok2Environment.string(r, "share"),
-                        Zrok2Environment.string(r, "frontend"));
-                    if (!a.env().isEmpty() && !orphans.contains(a)) orphans.add(a);
-                }
-            }
             if (o.has("accesses")) {
                 for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("accesses").entrySet()) {
                     accesses.putIfAbsent(e.getKey(), e.getValue().getAsString());
@@ -456,7 +411,7 @@ final class Zrok2Ledger {
                 }
             }
         } catch (RuntimeException | IOException e) {
-            ZitiMc.LOG.warn("Ignoring unreadable {}: {}", file, e.getMessage());
+            ModLog.LOG.warn("Ignoring unreadable {}: {}", file, e.getMessage());
         }
     }
 
@@ -528,7 +483,7 @@ final class Zrok2Ledger {
             lastWriteOk = true;
         } catch (IOException e) {
             lastWriteOk = false;
-            ZitiMc.LOG.warn("Cannot write {}: {}", file, e.getMessage());
+            ModLog.LOG.warn("Cannot write {}: {}", file, e.getMessage());
         }
         return lastWriteOk;
     }

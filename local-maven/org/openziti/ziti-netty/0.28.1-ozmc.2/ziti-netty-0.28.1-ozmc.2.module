@@ -1,0 +1,116 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.openziti",
+    "module": "ziti-netty",
+    "version": "0.28.1-ozmc.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.openziti",
+          "module": "ziti",
+          "version": {
+            "requires": "0.28.1-ozmc.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ziti-netty-0.28.1-ozmc.2.jar",
+          "url": "ziti-netty-0.28.1-ozmc.2.jar",
+          "size": 22311,
+          "sha512": "2384196e3fe29412be5b1e230cf1950a969c85420ebb6fbba1c68d31120f0be060e7961460f7db8bc1f7ca47de3acbb23d908e2a00d1d9d6267980240d712217",
+          "sha256": "c7060cae1a70a29f7272a7e68a25f944959d9003402265e5d82a2af84ef9c594",
+          "sha1": "bffe1d69dc4f0bf31c733457aead6c2cbe3e0258",
+          "md5": "a680c180911c8c821457bdb550bee632"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.0"
+          }
+        },
+        {
+          "group": "io.netty",
+          "module": "netty-transport",
+          "version": {
+            "requires": "4.1.117.Final"
+          }
+        },
+        {
+          "group": "org.openziti",
+          "module": "ziti",
+          "version": {
+            "requires": "0.28.1-ozmc.2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ziti-netty-0.28.1-ozmc.2.jar",
+          "url": "ziti-netty-0.28.1-ozmc.2.jar",
+          "size": 22311,
+          "sha512": "2384196e3fe29412be5b1e230cf1950a969c85420ebb6fbba1c68d31120f0be060e7961460f7db8bc1f7ca47de3acbb23d908e2a00d1d9d6267980240d712217",
+          "sha256": "c7060cae1a70a29f7272a7e68a25f944959d9003402265e5d82a2af84ef9c594",
+          "sha1": "bffe1d69dc4f0bf31c733457aead6c2cbe3e0258",
+          "md5": "a680c180911c8c821457bdb550bee632"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ziti-netty-0.28.1-ozmc.2-sources.jar",
+          "url": "ziti-netty-0.28.1-ozmc.2-sources.jar",
+          "size": 6371,
+          "sha512": "0a8254d983353f5a80bf6ae346b9f0bb0c03651f43d8296d0e990033763711a80289d39f6d07e687f25f4b227fe0af7da70a248e61c65c8293a4ffc2c35cd852",
+          "sha256": "4dcade56903a8e0e932072fe9f46bb2f4eb06b2330c3cafcf7c9416ecc1b9d95",
+          "sha1": "ff1ed06c9043b9a66956be3801f10ec5585a2f04",
+          "md5": "3e001ff0210d64277cfbf4fc5d53ca22"
+        }
+      ]
+    }
+  ]
+}

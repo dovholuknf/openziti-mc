@@ -46,7 +46,7 @@ param(
     [string]$Join,
     # Delete each run's game directory (worlds, logs, libraries copy) once its result, log and screenshots are copied.
     [switch]$Clean,
-    # Live hosting instead of -Sides: the target's dedicated server hosts a zrok share (serverEnabled, zrok2Mode) and a
+    # Live hosting instead of -Sides: the target's dedicated server hosts a zrok share (serverEnabled, serverNetwork) and a
     # client of the same version joins it.
     [switch]$ServerHost,
     # Live hosting instead of -Sides: a client opens its world to LAN on zrok and a second client of the same version
@@ -392,10 +392,10 @@ function Invoke-LiveHost([string]$target, [string]$runRoot, [string]$relaxed, [b
         if ($Voicechat) { Skip-VoiceOnboarding $hostDir }
         $hostArgs += @("-PlanHost=$name", "compatClient")
     } elseif ($ziti) {
-        Set-RunZrokRoot $hostDir @{ serverEnabled = $true; zrok2Mode = $false; serviceName = $name; identityPath = $ZitiHostIdentity }
+        Set-RunZrokRoot $hostDir @{ serverEnabled = $true; serverNetwork = 'openziti'; serviceName = $name; identityPath = $ZitiHostIdentity }
         $hostArgs += "compatServer"
     } else {
-        Set-RunZrokRoot $hostDir @{ serverEnabled = $true; zrok2Mode = $true; zrok2ShareName = $name; zrok2ShareOpen = $false }
+        Set-RunZrokRoot $hostDir @{ serverEnabled = $true; serverNetwork = 'zrok'; zrok2ShareName = $name; zrok2ShareOpen = $false }
         $hostArgs += "compatServer"
     }
     if ($JdkPaths) { $hostArgs += "-Porg.gradle.java.installations.paths=$JdkPaths" }

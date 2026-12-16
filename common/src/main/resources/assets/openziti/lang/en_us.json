@@ -5,24 +5,23 @@
 
   "text.openziti.settings.intro": "Pick a network for each world on Open to LAN, and for each server on Add Server. The settings below fill in those screens, and a dedicated server and /publish use them as they are.",
   "text.openziti.settings.zrokShare": "Your zrok Share",
+  "text.openziti.settings.title": "Settings",
+  "text.openziti.settings.openziti": "OpenZiti",
+  "text.openziti.settings.shareOpen": "Any zrok Account",
+  "text.openziti.settings.shareClosed": "Closed",
+  "text.openziti.settings.plainTcp": "Plain TCP (vanilla)",
   "text.openziti.settings.server": "Dedicated Server and /publish",
 
-  "text.autoconfig.openziti.option.identityPath": "Identity File",
-  "text.autoconfig.openziti.option.identityPath.@Tooltip": "Path to your enrolled OpenZiti identity .json.",
 
   "text.autoconfig.openziti.option.networkDebug": "Network Debug",
   "text.autoconfig.openziti.option.networkDebug.@Tooltip": "Log the Ziti SDK at DEBUG, including which router each dial picked and its latency, to latest.log and logs/openziti-mc.log. Takes effect when you save. Off = INFO.",
   "text.autoconfig.openziti.option.serverNetwork": "Network",
   "text.autoconfig.openziti.option.serverNetwork.@Tooltip": "How a dedicated server, or a world opened with /publish, takes players. Plain TCP: a normal port, as in vanilla. OpenZiti: binds the Service Name below and opens no TCP port. zrok: hosts Your zrok Share and opens no TCP port. Open to LAN picks its own network, and you can always join others.",
 
-  "text.autoconfig.openziti.option.serverEnabled": "Host over OpenZiti or zrok",
-  "text.autoconfig.openziti.option.serverEnabled.@Tooltip": "For a dedicated server and /publish: host over OpenZiti, or over zrok when zrok mode is on, and open no TCP port. Off: the server uses TCP.",
 
   "text.autoconfig.openziti.option.serviceName": "Service Name",
   "text.autoconfig.openziti.option.serviceName.@Tooltip": "The OpenZiti service a world binds. Your identity needs Bind access to it, and friends add it on Add Server. Open to LAN starts with this name and saves the one you use.",
 
-  "text.autoconfig.openziti.option.zrok2Mode": "zrok mode",
-  "text.autoconfig.openziti.option.zrok2Mode.@Tooltip": "With hosting on, a dedicated server hosts over zrok, as Your zrok Share. Old server entries with a bare name are joined as zrok shares.",
 
   "text.autoconfig.openziti.option.zrok2ShareName": "Share Name",
   "text.autoconfig.openziti.option.zrok2ShareName.@Tooltip": "Friends join with this name on Add Server, such as my-world. Made in your zrok account the first time you host and kept after that, so friends add it once. Lowercase letters, digits and dashes, up to 27. The reset arrow makes up a random name. Blank: a random name is made when you host.",
@@ -41,5 +40,26 @@
   "text.openziti.zrok2.confirmMode.title": "Change who can join?",
   "text.openziti.zrok2.confirmMode.open": "zrok cannot change this on a share that exists, so when you host, the mod deletes %1$s and makes it again, open to any zrok account that knows the name. The Share Name stays the same. Friends who joined before lose their access, and the mod gets them a new one when they join again, which can take up to a minute. If making it open fails, the mod makes it closed again with the friends it last allowed itself; friends you added with the zrok CLI or web console must then be added again.",
   "text.openziti.zrok2.confirmMode.closed": "zrok cannot change this on a share that exists, so when you host, the mod deletes %1$s and makes it again as a closed share, open only to you and the friends listed. The Share Name stays the same. Friends who joined before lose their access, and the mod gets them a new one when they join again, which can take up to a minute.",
-  "text.openziti.zrok2.confirmMode.yes": "Remake Share"
+  "text.openziti.zrok2.confirmMode.yes": "Remake Share",
+  "text.openziti.status.identity": "OpenZiti identity",
+  "text.openziti.status.found": "found",
+  "text.openziti.status.identityNone": "none yet",
+  "text.openziti.status.identityHint": "  Choose one on Add Server or Open to LAN.",
+  "text.openziti.status.zrok": "zrok",
+  "text.openziti.status.zrokSetUp": "set up",
+  "text.openziti.status.zrokSetUpHint": "  Loads when you first join or host.",
+  "text.openziti.status.zrokNotSetUp": "not set up",
+  "text.openziti.status.zrokNotSetUpHint": "  Enter your zrok enable token on Add Server or Open to LAN.",
+  "text.openziti.status.zrokReady": "ready",
+  "text.openziti.status.zrokHosting": "  Hosting Share Name ",
+  "text.openziti.status.notStarted": "not started",
+  "text.openziti.status.notStartedHint": "  Starts when you first join or host.",
+  "text.openziti.status.connected": "connected",
+  "text.openziti.status.connecting": "connecting...",
+  "text.openziti.status.needsAuth": "needs sign-in",
+  "text.openziti.status.notAuthorized": "not authorized",
+  "text.openziti.status.unavailable": "network unavailable",
+  "text.openziti.status.disabled": "disabled",
+  "text.openziti.status.connection.openziti": "OpenZiti connection",
+  "text.openziti.status.connection.zrok": "zrok connection"
 }

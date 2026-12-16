@@ -1,5 +1,8 @@
 # OpenZiti MC
 
+Play Minecraft with friends without port forwarding or a public IP. OpenZiti MC is a Fabric mod for Minecraft Java
+Edition that hosts and joins worlds over OpenZiti or zrok.
+
 <p align="center">
   <a href="https://dovholuknf.github.io/openziti-mc/"><img src="assets/modrinth/banners/hero.png"
     alt="OpenZiti MC: play together, open nothing. Host and join Minecraft worlds over zrok or OpenZiti."></a>

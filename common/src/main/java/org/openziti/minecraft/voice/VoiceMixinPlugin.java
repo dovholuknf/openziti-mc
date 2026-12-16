@@ -34,7 +34,7 @@ public final class VoiceMixinPlugin implements IMixinConfigPlugin {
         try {
             Class.forName(className, false, VoiceMixinPlugin.class.getClassLoader());
             return true;
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return false;
         }
     }

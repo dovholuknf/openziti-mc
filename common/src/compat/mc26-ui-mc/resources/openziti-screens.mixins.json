@@ -13,11 +13,9 @@
     "DebugScreenOverlayMixin",
     "EditServerScreenMixin",
     "EditServerScreenRenderMixin",
-    "IntegratedServerPublishAccessor",
     "PauseScreenMixin",
     "PublishServerMixin",
     "ServerDataMixin",
-    "ServerListenersAccessor",
     "ServerStatusPingerMixin"
   ],
   "injectors": {

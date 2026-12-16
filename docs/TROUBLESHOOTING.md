@@ -23,7 +23,9 @@ Start with three things: what Minecraft says on screen, the status at the top of
 | **zrok setup failed** | The account token is wrong, or zrok could not be reached | Copy the token again from your account page at zrok.io. The reason is also on the settings screen's red **zrok2:** line. |
 | Join waits about 30 seconds, then fails | Your game started before the host was up and has not seen the service yet | Wait a minute and join again, or restart Minecraft. Start the host first next time. |
 | Joins, then is kicked during login | The host checks Microsoft accounts and yours did not pass | Sign in to the launcher with a real account. Offline accounts cannot join. Dev clients: see [DEVELOPING.md](DEVELOPING.md). |
-| A normal server stopped working | It has no saved network and its address is one word, so the mod reads it as an OpenZiti name | Edit it and set **Network: Internet / LAN**. |
+| `This server has no Network chosen` | It has no saved network and its address is one word, which 0.4.x dialed over OpenZiti | Edit it and set **Network**: OpenZiti, or Internet / LAN for a normal server. |
+| `You are not white-listed on this server!` | The server has its whitelist on. Vanilla servers 26.3 and 26.4 write `white-list=true` in a new `server.properties` (1.20.1, 1.21.11, 26.1 and 26.2 write `false`), so even the owner is refused | In the server console run `whitelist add <player>`, or set `white-list=false` in `server.properties` and restart. |
+| OpenZiti servers vanished or stopped working in the Modrinth app | The app's **Multiplayer servers** sync shares one server list across instances. Quitting an instance that does not have the mod can strip the OpenZiti settings from the shared list, and an identity path that points into one instance breaks in the others | In the Modrinth app, turn off **Multiplayer servers** sync for that instance, then add the server again. |
 | Lag, or a far-away router | The connection went through a slow router | Press **F3** to see it. **Reconnect** on the pause menu joins again and picks again. |
 
 ## Hosting
@@ -47,6 +49,19 @@ Start with three things: what Minecraft says on screen, the status at the top of
 | `zrok2 refused the friend list` | Every entry in the email list must be a zrok account email. |
 | A friend cannot join after you switched **Who Can Join** | Their old access was removed with the share. Their mod makes a new one on the next join, which can take up to a minute. |
 | A friend you took off the list can still join | Their access lasts until their game exits or the share is deleted. See [ZROK2.md](ZROK2.md#who-can-join-and-taking-someone-off). |
+
+### zrok "share not found"
+
+![zrok's "share not found" page](images/shot-zrok-share-not-found.png)
+
+This page comes from zrok, not from the game. zrok has no live share with that name, which means the host is not
+sharing right now. Check, in order:
+
+1. The host's world is open and the game is still running. A share lasts only while the host's game runs.
+2. The name is the one the host sees on **Open to LAN** (on 26.x, **Host on OpenZiti / zrok...**) or in
+   `zrok2ShareName`. It is not case sensitive, but a typo gives this page.
+3. The host chose **Network: zrok**. With **Network: OpenZiti** or **LAN** there is no zrok share to find.
+4. Ask the host to close the world and open it again. The share is made again and can take up to a minute to show up.
 
 ## See the connection
 

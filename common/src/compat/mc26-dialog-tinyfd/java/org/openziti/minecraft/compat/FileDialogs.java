@@ -29,7 +29,7 @@ public final class FileDialogs {
                 filters.flip();
                 file = TinyFileDialogs.tinyfd_openFileDialog("Choose OpenZiti Identity File", start, filters,
                     "OpenZiti identity (.json, .jwt)", false);
-            } catch (Throwable th) {
+            } catch (Exception | LinkageError th) {
                 ZitiMc.LOG.warn("File dialog failed", th);
             } finally {
                 closed.run();

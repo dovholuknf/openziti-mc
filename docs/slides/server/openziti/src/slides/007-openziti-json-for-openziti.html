@@ -4,7 +4,7 @@
   <div class="row" style="align-items:flex-start;gap:60px">
     <div class="term" data-title="config/openziti.json" style="flex:1.2;border-color:var(--violet)"><span class="c">{</span>
   <span class="k">"serverEnabled"</span>: <span class="b">true</span>,
-  <span class="k">"zrok2Mode"</span>: <span class="b">false</span>,
+  <span class="k">"serverNetwork"</span>: <span class="s">"openziti"</span>,
   <span class="k">"serviceName"</span>: <span class="s">"openziti-mc"</span>,
   <span class="k">"identityPath"</span>: <span class="s">"config/openziti/server-mc.jwt"</span>
 <span class="c">}</span></div>
@@ -14,7 +14,7 @@
       <li><span class="n">3</span><span><b>The server identity</b>, allowed to Bind. Drop in its <code>.jwt</code>: the first start enrolls it and points this key at the saved <code>.json</code></span></li>
     </ul>
   </div>
-  <p class="dim" style="font-size:30px"><code>"serverNetwork"</code> wins over <code>zrok2Mode</code> when set: <code>"openziti"</code> or <code>"zrok"</code>. Blank follows <code>zrok2Mode</code>.</p>
+  <p class="dim" style="font-size:30px"><code>"serverNetwork"</code> is <code>"openziti"</code> or <code>"zrok"</code>. Blank hosts on OpenZiti (or follows the legacy <code>zrok2Mode</code>).</p>
   <aside class="notes"><ul>
     <li>SETUP.md creates the service, the server identity and the policies.</li>
     <li>The identity holds a private key: readable only by the server's user.</li>

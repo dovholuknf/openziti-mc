@@ -125,8 +125,9 @@ Each server entry keeps its own network and, for OpenZiti, its own identity file
 different OpenZiti networks from one game. Normal servers keep **Network: Internet / LAN** and work as before.
 
 An address typed in **Direct Connection**, or a server you added before 0.5.0, has no saved network. The mod then
-guesses from the address: `ozmc-` followed by a share name is zrok, a single word with no dot or port (other than
-`localhost`, `local`, and `lan`) is OpenZiti, and anything else, like `play.example.com` or `192.168.1.20:25565`, is
+judges the address: `ozmc-` followed by a share name is zrok, a single word with no dot or port (other than
+`localhost`, `local`, and `lan`) fails to join with "This server has no Network chosen. Edit the server and pick a
+Network.", and anything else, like `play.example.com` or `192.168.1.20:25565`, is
 a normal server. Edit the entry to set its network for good.
 
 The identity file can hold a private key. Move it by USB stick or a file share you trust; don't email it or post it.

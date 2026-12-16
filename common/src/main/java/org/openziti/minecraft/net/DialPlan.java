@@ -18,7 +18,14 @@ import java.util.function.Consumer;
 public final class DialPlan {
 
     /** Where to dial. {@code identity} is the OpenZiti identity file, null for the default. */
-    public record Target(Network network, String identity) {}
+    public record Target(Network network, String identity, String refusal) {
+        public Target(Network network, String identity) {
+            this(network, identity, null);
+        }
+    }
+
+    /** Why a saved entry with no network and a one-word address is not dialed: 0.4.x dialed it over OpenZiti. */
+    public static final String NO_NETWORK = "This server has no Network chosen. Edit the server and pick a Network.";
 
     private static final Map<String, Target> BY_HOST = new ConcurrentHashMap<>();
 
@@ -34,7 +41,7 @@ public final class DialPlan {
     private DialPlan() {}
 
     /** Sets where pings on this thread report a failure the mod can name; null to stop. */
-    public static void pingNotes(Consumer<String> sink) {
+    public static void setPingNotes(Consumer<String> sink) {
         if (sink == null) PING_NOTES.remove();
         else PING_NOTES.set(sink);
     }
@@ -44,10 +51,21 @@ public final class DialPlan {
         return PING_NOTES.get();
     }
 
+    /** True on a thread that is pinging the server list, as opposed to joining. */
+    public static boolean isPing() {
+        return PING_NOTES.get() != null;
+    }
+
     /** Records how {@code host} must be reached for the next resolve. */
     public static void register(String host, Network network, String identity) {
         if (host == null || host.isBlank() || network == null) return;
-        BY_HOST.put(key(host), new Target(network, identity == null || identity.isBlank() ? null : identity));
+        register(host, new Target(network, identity == null || identity.isBlank() ? null : identity));
+    }
+
+    /** Records a ready {@link Target} for the next resolve of {@code host}. */
+    public static void register(String host, Target target) {
+        if (host == null || host.isBlank() || target == null) return;
+        BY_HOST.put(key(host), target);
     }
 
     /** Records how {@code host} must be reached for a ping resolved next on this thread. */
@@ -56,10 +74,23 @@ public final class DialPlan {
             PING.remove();
             return;
         }
-        PING.set(Map.entry(key(host), new Target(network, identity == null || identity.isBlank() ? null : identity)));
+        registerPing(host, new Target(network, identity == null || identity.isBlank() ? null : identity));
     }
 
-    public static Target lookup(String host) {
+    /** Records a ready {@link Target} for a ping resolved next on this thread. */
+    public static void registerPing(String host, Target target) {
+        if (host == null || host.isBlank() || target == null) {
+            PING.remove();
+            return;
+        }
+        PING.set(Map.entry(key(host), target));
+    }
+
+    /**
+     * Where {@code host} must be dialed. Not a pure query: a ping registered on this thread is consumed by the
+     * first call, whichever host it asks about.
+     */
+    public static Target take(String host) {
         if (host == null || host.isBlank()) return new Target(Network.INTERNET, null);
         Map.Entry<String, Target> ping = PING.get();
         if (ping != null) {
@@ -71,20 +102,44 @@ public final class DialPlan {
     }
 
     /**
-     * The network for an address with no saved choice: a mod-made zrok share token is zrok,
-     * a dotless name is an OpenZiti service (the mod's behavior before it saved a choice),
-     * everything else is Internet / LAN. Give the whole address: one with a port is never a
-     * service name.
+     * The network for an address with no saved choice: a mod-made zrok share token is zrok, everything else is
+     * Internet / LAN. A one-word name is not guessed: see {@link #legacyRefusal}.
      */
     public static Network guess(String host) {
         if (host == null) return Network.INTERNET;
         String h = host.trim().toLowerCase(Locale.ROOT);
         if (h.startsWith(Zrok2Tokens.PREFIX) && Zrok2Tokens.problem(h) == null) return Network.ZROK;
-        if (ZitiServiceAddress.isZitiServiceName(h)) {
-            // Before the network was saved per server, zrok2 mode dialed every dotless name as a share.
-            return ZitiMc.config().zrok2Mode ? Network.ZROK : Network.OPENZITI;
-        }
         return Network.INTERNET;
+    }
+
+    /**
+     * The target for a saved entry with no network. A one-word name (0.4.x dialed those over OpenZiti) is refused with
+     * {@link #NO_NETWORK}, so the player picks a network; any other address follows {@link #guess}. Give the whole
+     * address: one with a port is never a service name.
+     */
+    public static Target unsaved(String address, String identity) {
+        Network guessed = guess(address);
+        if (guessed == Network.INTERNET && address != null
+                && ZitiServiceAddress.isZitiServiceName(address.trim().toLowerCase(Locale.ROOT))) {
+            return new Target(Network.OPENZITI, identity, NO_NETWORK);
+        }
+        return new Target(guessed, identity);
+    }
+
+    /**
+     * True when a server-list ping must not resolve or dial {@code target}: it carries a refusal (a one-word address
+     * with no Network). The reason goes to this thread's ping note, so the list shows it.
+     */
+    public static boolean skipPing(Target target) {
+        Consumer<String> notes = PING_NOTES.get();
+        if (notes == null || target.refusal() == null) return false;
+        notes.accept(target.refusal());
+        return true;
+    }
+
+    /** The refusal a Target for {@code address} carries, or null. */
+    public static String legacyRefusal(String address) {
+        return unsaved(address, null).refusal();
     }
 
     private static String key(String host) {

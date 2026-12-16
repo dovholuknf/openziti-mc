@@ -58,7 +58,7 @@ in. A red **zrok2:** line shows what went wrong.
 Chat shows:
 
 ```
-zrok: hosting share 'ozmc-my-world'. Friends add a server with Network: zrok and Share Name: my-world
+zrok: hosting share 'my-world'. Friends add a server with Network: zrok and Share Name: my-world
 ```
 
 The screen remembers your choices, so next time it opens on zrok with the same name and list. You do not change any
@@ -141,7 +141,7 @@ A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices
 ```json
 {
   "serverEnabled": true,
-  "zrok2Mode": true,
+  "serverNetwork": "zrok",
   "zrok2AccountToken": "paste-your-account-token-here",
   "zrok2ShareName": "my-world",
   "zrok2ShareOpen": false,
@@ -151,7 +151,7 @@ A dedicated Fabric server has no **Open to LAN** screen, so it reads its choices
 
 Start the server once to make the file, then stop it, set these keys, and leave the others as the mod wrote them.
 The environment goes in `~/.zrok2` of the user that runs the server, and the account token is removed from the file
-once it is enabled. The server log shows `zrok: hosting share 'ozmc-my-world'` once players can join.
+once it is enabled. The server log shows `zrok: hosting share 'my-world'` once players can join.
 
 There is no screen to ask before an open/closed change, so a mismatch stops hosting with an error that says so. Set
 `"zrok2RemakeShare": true` to let the mod delete and remake the share; it sets it back to `false` afterwards.
@@ -166,7 +166,7 @@ written. The mod's settings screen has them too, for a dedicated server.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `zrok2Mode` | `false` | Dedicated server: host on zrok. Also: old server entries with a one-word address are joined over zrok. |
+| `serverNetwork` | blank | Dedicated server: `zrok` hosts on zrok; `openziti` hosts on OpenZiti. Blank follows the legacy `zrok2Mode` key (`true`: zrok). The mod writes `zrok2Mode` as `false` and never changes it; it is only read. |
 | `zrok2Root` | blank (`~/.zrok2`) | `zrok2` environment folder. |
 | `zrok2AccountToken` | blank | Used only to enable an environment, then removed. |
 | `zrok2ApiEndpoint` | blank (like the `zrok2` program) | `zrok2` API used when the mod enables an environment. |

@@ -1,5 +1,6 @@
 package org.openziti.minecraft.voice;
 
+import org.openziti.minecraft.ModLog;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -10,7 +11,6 @@ import io.netty.channel.ChannelInitializer;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.util.ReferenceCountUtil;
 import io.netty.util.concurrent.ScheduledFuture;
-import org.openziti.minecraft.ZitiMc;
 
 import java.net.SocketAddress;
 import java.util.List;
@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 public final class VoiceDemux extends ChannelInboundHandlerAdapter {
 
     /** A connection that sends nothing for this long is closed. Minecraft would close it after 30 s too. */
-    private static final long UNDECIDED_TIMEOUT_SECONDS = 30;
+    private static final long UNDECIDED_TIMEOUT_SECONDS = org.openziti.minecraft.Timeouts.UNDECIDED_CONNECTION.toSeconds();
 
     private final ChannelHandler gameHandler;
     private ByteBuf held;
@@ -50,7 +50,7 @@ public final class VoiceDemux extends ChannelInboundHandlerAdapter {
     public void handlerAdded(ChannelHandlerContext ctx) {
         held = ctx.alloc().buffer(VoiceTunnel.HELLO.length);
         timeout = ctx.executor().schedule(() -> {
-            ZitiMc.LOG.info("Closing a Ziti connection that sent nothing in {}s", UNDECIDED_TIMEOUT_SECONDS);
+            ModLog.LOG.info("Closing a Ziti connection that sent nothing in {}s", UNDECIDED_TIMEOUT_SECONDS);
             ctx.close();
         }, UNDECIDED_TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
@@ -85,7 +85,7 @@ public final class VoiceDemux extends ChannelInboundHandlerAdapter {
         byte[] head = new byte[VoiceTunnel.HELLO.length];
         held.readBytes(head);
         if (!VoiceTunnel.isHello(head)) {
-            ZitiMc.LOG.info("Closing a Ziti connection with an unknown first message");
+            ModLog.LOG.info("Closing a Ziti connection with an unknown first message");
             ctx.close();
             return;
         }
@@ -110,7 +110,7 @@ public final class VoiceDemux extends ChannelInboundHandlerAdapter {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         if (activeHeld) {
-            ZitiMc.LOG.info("Closing an undecided Ziti connection: {}", cause.toString());
+            ModLog.LOG.info("Closing an undecided Ziti connection: {}", cause.toString());
             ctx.close();
             return;
         }
@@ -147,11 +147,11 @@ public final class VoiceDemux extends ChannelInboundHandlerAdapter {
         Channel ch = ctx.channel();
         SocketAddress address = VoiceHost.open(ch);
         if (address == null) {
-            ZitiMc.LOG.info("Closing a voice connection: Simple Voice Chat is not running on this host");
+            ModLog.LOG.info("Closing a voice connection: Simple Voice Chat is not running on this host");
             ctx.close();
             return;
         }
-        ZitiMc.LOG.info("Voice tunnel {} opened", address);
+        ModLog.LOG.info("Voice tunnel {} opened", address);
         ByteBuf rest = held;
         held = null;
         ctx.pipeline().addAfter(ctx.name(), "openziti_voice_frames", new FrameDecoder());
@@ -213,7 +213,7 @@ public final class VoiceDemux extends ChannelInboundHandlerAdapter {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            ZitiMc.LOG.info("Voice tunnel {} failed: {}", address, cause.toString());
+            ModLog.LOG.info("Voice tunnel {} failed: {}", address, cause.toString());
             ctx.close();
         }
     }

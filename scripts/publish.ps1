@@ -20,7 +20,12 @@
     Both modes converge on the same upload flow:
       - one Modrinth version per jar, tagged with every MC version the jar
         covers (fabric.mod.json custom "openziti:game_versions" in the jar)
-      - one GitHub Release with every jar attached
+      - one GitHub Release with every jar attached, created as a draft and
+        published last
+
+    Re-runnable after a partial failure: Modrinth versions that exist are
+    skipped, an existing release (draft or not) is reused, and assets already
+    attached with the right size are skipped (others are replaced).
 
     One jar covers a band of Minecraft versions, e.g.
     openziti-mc-0.5.0.mc1.20-1.20.4.jar. Releasing for one more Minecraft
@@ -238,10 +243,24 @@ if ($ModrinthToken) {
         throw "Failed to look up Modrinth project '$ModrinthProjectId': $($_.Exception.Message)`n$errBody"
     }
 
+    # A re-run after a partial failure skips the versions already there (Modrinth rejects a duplicate version_number).
+    $existingVersions = @{}
+    try {
+        $versionList = Invoke-RestMethod -Method Get -Uri "https://api.modrinth.com/v2/project/$resolvedProjectId/version" -Headers $modrinthHeaders
+        foreach ($v in @($versionList)) { if ($v) { $existingVersions[$v.version_number] = $v.id } }
+    } catch {
+        $errBody = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { "" }
+        throw "Failed to list Modrinth versions of '$ModrinthProjectId': $($_.Exception.Message)`n$errBody"
+    }
+
     foreach ($t in $targets) {
         # Use "." separator so the Modrinth version_number matches the GitHub asset
         # filename (GitHub sanitizes "+" to "." in asset names).
         $modrinthVersion = "$Version.mc$($t.mc)"
+        if ($existingVersions.ContainsKey($modrinthVersion)) {
+            Write-Host "Modrinth: $modrinthVersion already exists (id $($existingVersions[$modrinthVersion])), skipping."
+            continue
+        }
         Write-Host "Uploading to Modrinth: $modrinthVersion (mc=$($t.mc)) ..."
 
         $metadata = @{
@@ -301,56 +320,103 @@ if ($ModrinthToken) {
 }
 
 # -------------------------------------------------------------------------
-# 5. GitHub Release -- one release with every jar attached.
+# 5. GitHub Release -- one release with every jar attached. Built as a draft (invisible to releases/latest, which
+#    scripts/install-mods.ps1 reads) and published only after every asset is up. A re-run reuses the draft and
+#    uploads only the assets that are missing or the wrong size.
 # -------------------------------------------------------------------------
 
 if ($GitHubToken) {
     if (-not $GitHubRepo) { throw "GitHubRepo is required when GitHubToken is set." }
 
     $tag = "v$Version"
-    Write-Host ""
-    Write-Host "Creating GitHub Release $tag in $GitHubRepo ..."
-
-    $createBody = @{
-        tag_name   = $tag
-        name       = $tag
-        body       = $Changelog
-        draft      = $false
-        prerelease = ($VersionType -ne "release")
-    } | ConvertTo-Json -Compress
-
     $ghHeaders = @{
         Authorization          = "Bearer $GitHubToken"
         Accept                 = "application/vnd.github+json"
         "X-GitHub-Api-Version" = "2022-11-28"
         "User-Agent"           = "dovholuknf/openziti-mc publish.ps1"
     }
+    $apiBase = "https://api.github.com/repos/$GitHubRepo"
 
+    Write-Host ""
+    Write-Host "Looking for an existing GitHub Release $tag in $GitHubRepo ..."
+    # releases/tags/<tag> does not return drafts, so list them all.
+    $release = $null
     try {
-        $release = Invoke-RestMethod -Method Post `
-            -Uri "https://api.github.com/repos/$GitHubRepo/releases" `
-            -Headers $ghHeaders -ContentType "application/json" -Body $createBody
+        for ($page = 1; -not $release; $page++) {
+            $batch = @(Invoke-RestMethod -Method Get -Uri "$apiBase/releases?per_page=100&page=$page" -Headers $ghHeaders)
+            if ($batch.Count -eq 0) { break }
+            $release = $batch | Where-Object { $_.tag_name -eq $tag } | Select-Object -First 1
+        }
     } catch {
-        throw "GitHub Release creation failed: $($_.Exception.Message)"
+        throw "Listing GitHub Releases failed: $($_.Exception.Message)"
     }
 
-    Write-Host "  -> Release id: $($release.id)"
-    Write-Host "  -> $($release.html_url)"
+    if ($release) {
+        Write-Host "  -> reusing release id $($release.id) (draft=$($release.draft))"
+    } else {
+        Write-Host "Creating draft GitHub Release $tag ..."
+        $createBody = @{
+            tag_name   = $tag
+            name       = $tag
+            body       = $Changelog
+            draft      = $true
+            prerelease = ($VersionType -ne "release")
+        } | ConvertTo-Json -Compress
+        try {
+            $release = Invoke-RestMethod -Method Post -Uri "$apiBase/releases" `
+                -Headers $ghHeaders -ContentType "application/json" -Body $createBody
+        } catch {
+            throw "GitHub Release creation failed: $($_.Exception.Message)"
+        }
+        Write-Host "  -> Release id: $($release.id)"
+    }
 
     $assetHeaders = @{
         Authorization = "Bearer $GitHubToken"
         Accept        = "application/vnd.github+json"
         "User-Agent"  = "dovholuknf/openziti-mc publish.ps1"
     }
+    $existingAssets = @{}
+    foreach ($a in @($release.assets)) { if ($a) { $existingAssets[$a.name] = $a } }
+
     foreach ($t in $targets) {
+        $have = $existingAssets[$t.jarName]
+        if ($have -and $have.state -eq "uploaded" -and [int64]$have.size -eq [int64]$t.jarSize) {
+            Write-Host "GitHub: $($t.jarName) already attached, skipping."
+            continue
+        }
+        if ($have) {
+            Write-Host "GitHub: replacing incomplete or different $($t.jarName) (asset $($have.id)) ..."
+            try {
+                Invoke-RestMethod -Method Delete -Uri "$apiBase/releases/assets/$($have.id)" -Headers $ghHeaders | Out-Null
+            } catch {
+                throw "Deleting GitHub asset $($t.jarName) failed: $($_.Exception.Message)"
+            }
+        }
         Write-Host "Uploading $($t.jarName) ..."
         $uploadUrl  = $release.upload_url -replace '\{\?.*\}', ""
         $uploadUrl += "?name=$($t.jarName)"
-        $assetResp = Invoke-RestMethod -Method Post -Uri $uploadUrl `
-            -Headers $assetHeaders -ContentType "application/java-archive" `
-            -InFile $t.jarPath
+        try {
+            $assetResp = Invoke-RestMethod -Method Post -Uri $uploadUrl `
+                -Headers $assetHeaders -ContentType "application/java-archive" `
+                -InFile $t.jarPath
+        } catch {
+            throw "GitHub asset upload failed for $($t.jarName) (release $tag stays a draft; re-run to resume): $($_.Exception.Message)"
+        }
         Write-Host "  -> $($assetResp.browser_download_url)"
     }
+
+    if ($release.draft) {
+        Write-Host "Every asset is up; publishing release $tag ..."
+        $publishBody = @{ draft = $false; body = $Changelog } | ConvertTo-Json -Compress
+        try {
+            $release = Invoke-RestMethod -Method Patch -Uri "$apiBase/releases/$($release.id)" `
+                -Headers $ghHeaders -ContentType "application/json" -Body $publishBody
+        } catch {
+            throw "Publishing the GitHub Release failed (assets are uploaded; re-run to retry): $($_.Exception.Message)"
+        }
+    }
+    Write-Host "  -> $($release.html_url)"
 } else {
     Write-Host "GitHub Release skipped (no token)."
 }

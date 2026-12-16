@@ -1,5 +1,7 @@
 package org.openziti.minecraft.net;
 
+import org.openziti.minecraft.ModLog;
+import org.openziti.minecraft.zrok2.Zrok2Tokens;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelId;
 import io.netty.util.AttributeKey;
@@ -21,7 +23,7 @@ import java.util.regex.Pattern;
  * <p>A dial is kept on its own Netty channel, not in one global slot: server-list pings dial too, and one still in
  * flight after a join starts must not relabel the game's connection. Callers pass the play connection's channel.
  *
- * <p>Router details come from {@code org.openziti.ZitiRouters}, which only the patched 0.36.0 SDK has; it is called by
+ * <p>Router details come from {@code org.openziti.ZitiRouters}, which only the patched 0.36.1 SDK has; it is called by
  * reflection so the 0.28.1 band (1.20-1.20.4) compiles and runs, and shows the lines it can.
  */
 public final class ConnectionInfo {
@@ -34,6 +36,7 @@ public final class ConnectionInfo {
     private static volatile Link host;
 
     private static final long CACHE_MS = 1000;
+    private static boolean loggedFailure;
     private static volatile long cachedAt;
     // The id, not the channel: a closed channel holds its Ziti context until F3 renders again.
     private static volatile ChannelId cachedFor;
@@ -70,7 +73,7 @@ public final class ConnectionInfo {
      */
     public record Carrier(boolean hosting, Network network, String service) {
         public String what() {
-            return kind(network) + service;
+            return kind(network) + (network == Network.ZROK ? Zrok2Tokens.name(service) : service);
         }
 
         /** "zrok" / "OpenZiti", as on the screen the player picked it on. */
@@ -105,7 +108,10 @@ public final class ConnectionInfo {
             if (c != null) clientLines(c, out);
             Link h = host;
             if (h != null && h.channel().isOpen()) hostLines(h, out);
-        } catch (Throwable t) {
+        } catch (RuntimeException | LinkageError t) {
+            // Seen on every frame the F3 screen is open; the first one is enough.
+            if (!loggedFailure) ModLog.LOG.debug("F3 connection lines failed", t);
+            loggedFailure = true;
             out.clear();
         }
         cached = out;
@@ -117,7 +123,7 @@ public final class ConnectionInfo {
     private static void clientLines(Link c, List<String> out) {
         out.add("[Ziti] " + c.network().joinLabel + " " + kind(c.network()) + c.service());
         if (!(c.channel() instanceof ZitiChannel zc)) return;
-        Object entry = Routers.call("entryRouter", zc.getPeer());
+        Object entry = Routers.entry(zc.getPeer());
         if (entry != null) {
             long ms = Routers.latency(entry);
             String address = Routers.address(entry);
@@ -133,7 +139,7 @@ public final class ConnectionInfo {
     private static void hostLines(Link h, List<String> out) {
         out.add("[Ziti] Hosting " + h.network().hostLabel + " " + kind(h.network()) + h.service());
         if (!(h.channel() instanceof ZitiServerChannel sc)) return;
-        Object routers = Routers.call("boundRouters", sc.getCh());
+        Object routers = Routers.bound(sc.getCh());
         if (!(routers instanceof List<?> list)) return;
         if (list.isEmpty()) {
             out.add("[Ziti] Terminators: none yet");
@@ -192,7 +198,9 @@ public final class ConnectionInfo {
                 bound = api.getMethod("boundRouters", Object.class);
                 address = router.getMethod("getAddress");
                 latency = router.getMethod("getLatencyMs");
-            } catch (Throwable t) {
+            } catch (ReflectiveOperationException | LinkageError t) {
+                // 26.x bundles the upstream SDK, which has no ZitiRouters: no router lines, by design.
+                ModLog.LOG.debug("No ZitiRouters API: {}", t.toString());
                 api = null;
             }
             API = api;
@@ -206,11 +214,20 @@ public final class ConnectionInfo {
             return API != null;
         }
 
-        static Object call(String name, Object arg) {
+        static Object entry(Object connection) {
+            return call(ENTRY, connection);
+        }
+
+        static Object bound(Object server) {
+            return call(BOUND, server);
+        }
+
+        private static Object call(Method m, Object arg) {
             if (API == null) return null;
             try {
-                return (name.equals("entryRouter") ? ENTRY : BOUND).invoke(null, arg);
-            } catch (Throwable t) {
+                return m.invoke(null, arg);
+            } catch (ReflectiveOperationException | RuntimeException t) {
+                ModLog.LOG.debug("ZitiRouters call failed: {}", t.toString());
                 return null;
             }
         }
@@ -218,7 +235,7 @@ public final class ConnectionInfo {
         static String address(Object router) {
             try {
                 return (String) ADDRESS.invoke(router);
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 return null;
             }
         }
@@ -226,7 +243,7 @@ public final class ConnectionInfo {
         static long latency(Object router) {
             try {
                 return (Long) LATENCY.invoke(router);
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 return -1;
             }
         }

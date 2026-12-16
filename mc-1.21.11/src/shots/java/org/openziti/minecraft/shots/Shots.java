@@ -209,7 +209,7 @@ public final class Shots implements ClientModInitializer {
 
     private static void reset(ZitiMcConfig cfg) {
         cfg.serverEnabled = false;
-        cfg.zrok2Mode = false;
+        cfg.serverNetwork = "";
         cfg.serviceName = "openziti-mc";
         cfg.zrok2ShareName = "my-world";
         cfg.zrok2ShareOpen = false;
@@ -289,9 +289,14 @@ public final class Shots implements ClientModInitializer {
     private static void toast(Minecraft mc, String method, String title, String body, String why) {
         try {
             Class<?> ns = Class.forName("org.openziti.minecraft.screens.NetworkScreens");
-            Component[] t = why == null ? (Component[]) ns.getMethod(method).invoke(null)
-                : (Component[]) ns.getMethod(method, String.class).invoke(null, why);
-            Toasts.show(mc, t[0], t[1]);
+            Object t = why == null ? ns.getMethod(method).invoke(null) : ns.getMethod(method, String.class).invoke(null, why);
+            if (t instanceof Component[] pair) {
+                // an older jar returned a title and body pair
+                Toasts.show(mc, pair[0], pair[1]);
+            } else {
+                Toasts.show(mc, (Component) t.getClass().getMethod("title").invoke(t),
+                    (Component) t.getClass().getMethod("body").invoke(t));
+            }
             return;
         } catch (NoSuchMethodException | ClassNotFoundException ignored) {
             // an older jar
@@ -352,7 +357,7 @@ public final class Shots implements ClientModInitializer {
             busy = true;
             try {
                 s.action().run();
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 ZitiMc.LOG.error("[shots] step {} failed", s.name(), t);
             } finally {
                 busy = false;

@@ -26,9 +26,11 @@ public final class ServerPings {
         h.openziti$setPingNote(null);
         String host = ServerAddress.parseString(data.ip).getHost();
         // The full address, not just the host: "myserver:25565" has a port, so it is never a service name.
-        Network network = h.openziti$network() != null ? h.openziti$network() : DialPlan.guess(data.ip);
-        DialPlan.registerPing(host, network, h.openziti$identity());
-        DialPlan.pingNotes(h::openziti$setPingNote);
+        DialPlan.Target target = h.openziti$network() != null
+            ? new DialPlan.Target(h.openziti$network(), h.openziti$identity())
+            : DialPlan.unsaved(data.ip, h.openziti$identity());
+        DialPlan.registerPing(host, target);
+        DialPlan.setPingNotes(h::openziti$setPingNote);
     }
 
     /** After a failed ping: puts the mod's reason in place of Minecraft's message. Answers the reason, or null. */

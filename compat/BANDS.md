@@ -32,7 +32,7 @@ Mixins all apply and audit clean wherever a row passes; linkage covers 345 refer
 - Netty: never bundle it. A bundled 4.1 breaks the 1.21.11 server; without it the SDK glue links against the Netty
   each version ships (4.1 up to 1.21.10, 4.2 from 1.21.11) and passes.
 - ziti-sdk-jvm: 0.28.1 (Java 17) runs on every 1.20 to 1.21.11 version, so Java 17 vs 21 is a choice of SDK, not a
-  runtime break. Java 21 bands should take 0.36.0 (v2 controllers), as network-screens does.
+  runtime break. Java 21 bands should take 0.36.1 (v2 controllers), as network-screens does.
 
 ## Bands for this code
 

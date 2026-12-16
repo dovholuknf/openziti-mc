@@ -1,5 +1,7 @@
 package org.openziti.minecraft.upgrade;
 
+import org.openziti.minecraft.ModLog;
+import org.openziti.minecraft.net.Network;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -7,7 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.config.ZitiMcConfig;
-import org.openziti.minecraft.identity.PrivateFiles;
+import org.openziti.minecraft.io.PrivateFiles;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -65,7 +67,7 @@ public final class Upgrade {
     private static final String BACKUP_DONE = "BACKUP.txt";
     private static final String LOCK = "upgrade.lock";
     /** How long a start waits for another game in the same folder to finish its upgrade. */
-    private static final long LOCK_WAIT_MS = 60_000;
+    private static final long LOCK_WAIT_MS = org.openziti.minecraft.Timeouts.UPGRADE_LOCK.toMillis();
     /** Every key a 0.4.x config has. A config with any other key was written by 0.5.0 or later. */
     private static final Set<String> KEYS_04 = Set.of("identityPath", "serverEnabled", "serviceName");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -86,19 +88,11 @@ public final class Upgrade {
     private Upgrade() {}
 
     static Path configDir() {
-        try {
-            return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
-        } catch (Throwable t) {
-            return Paths.get("config");
-        }
+        return org.openziti.minecraft.ModPaths.configDir();
     }
 
     static Path gameDir() {
-        try {
-            return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
-        } catch (Throwable t) {
-            return Paths.get("");
-        }
+        return org.openziti.minecraft.ModPaths.gameDir();
     }
 
     /**
@@ -111,9 +105,9 @@ public final class Upgrade {
         try {
             lock(configDir().resolve(ZitiMc.MOD_ID));
             before(configDir(), gameDir(), client);
-        } catch (Throwable t) {
+        } catch (Throwable t) { // deliberate: a failed upgrade of any kind must not stop the game from starting
             MIGRATING = false;
-            ZitiMc.LOG.error("[upgrade] Could not upgrade the OpenZiti MC files to {}; starting on them as they are."
+            ModLog.LOG.error("[upgrade] Could not upgrade the OpenZiti MC files to {}; starting on them as they are."
                 + " Nothing was deleted. It is tried again on the next start.", FORMAT, t);
         }
         // The lock is kept through Cloth Config's registration, which saves the config, until endStartup().
@@ -143,7 +137,7 @@ public final class Upgrade {
      */
     public static void writeConfig(Object cfg) throws IOException {
         writeAtomically(configDir().resolve(ZitiMc.MOD_ID + ".json"),
-            new GsonBuilder().setPrettyPrinting().create().toJson(cfg).getBytes(StandardCharsets.UTF_8));
+            GSON.toJson(cfg).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Waits for another game in this folder to finish its upgrade, then holds the lock until {@link #unlock}. */
@@ -160,6 +154,7 @@ public final class Upgrade {
                         + " files (" + modDir.resolve(LOCK) + " is locked)");
                 }
                 try {
+                    // FileLock has no timed wait: tryLock is polled.
                     Thread.sleep(100);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -179,7 +174,7 @@ public final class Upgrade {
             if (lock != null) lock.release();
             if (lockChannel != null) lockChannel.close();
         } catch (IOException e) {
-            ZitiMc.LOG.debug("[upgrade] releasing {}: {}", LOCK, e.toString());
+            ModLog.LOG.debug("[upgrade] releasing {}: {}", LOCK, e.toString());
         } finally {
             lock = null;
             lockChannel = null;
@@ -215,7 +210,7 @@ public final class Upgrade {
         Path saved = earlier == null ? null : earlier.resolve(configFile.getFileName());
         if (config == null && saved != null && Files.isRegularFile(saved)) {
             // An earlier try stopped while the config was being written: put the 0.4.x one back and go again.
-            ZitiMc.LOG.warn("[upgrade] {} {}; putting back the 0.4.x copy from {}", configFile,
+            ModLog.LOG.warn("[upgrade] {} {}; putting back the 0.4.x copy from {}", configFile,
                 unreadable == null ? "is missing" : "cannot be read (" + unreadable.getMessage() + ")",
                 earlier.toAbsolutePath());
             writeAtomically(configFile, Files.readAllBytes(saved));
@@ -224,36 +219,31 @@ public final class Upgrade {
             throw unreadable;
         }
         boolean legacy = config != null && KEYS_04.containsAll(config.keySet());
+        boolean sameAsBackup = legacy && earlier != null
+            && sameBytes(earlier.resolve(configFile.getFileName()), configFile);
+        UpgradePlan plan = UpgradePlan.decide(legacy, marked, earlier != null, sameAsBackup);
 
-        if (!legacy && marked) {
-            if (client && "pending".equals(string(recorded, "serversDat"))) {
-                finishPendingServerList(marker, recorded, gameDir.resolve("servers.dat"));
-            }
-            ZitiMc.LOG.info("[upgrade] Files already in the {} format ({}); nothing to upgrade", FORMAT, marker);
+        if (plan == UpgradePlan.ALREADY_CURRENT) {
+            ModLog.LOG.info("[upgrade] Files already in the {} format ({}); nothing to upgrade", FORMAT, marker);
             return;
         }
-        if (!legacy && earlier == null) {
+        if (plan == UpgradePlan.NOTHING_TO_UPGRADE) {
             FROM = config == null ? "new install" : "0.5.0";
             writeMarker(marker, FROM, null, true);
-            ZitiMc.LOG.info("[upgrade] {}: nothing to upgrade; wrote {}",
+            ModLog.LOG.info("[upgrade] {}: nothing to upgrade; wrote {}",
                 config == null ? "New install" : "config/openziti.json is already in the 0.5.0 format", marker);
             return;
         }
 
         FROM = "0.4.x";
         Path serversDat = client ? gameDir.resolve("servers.dat") : null;
-        if (!legacy) {
-            // A 0.5.0 config beside a complete backup and no marker: an earlier try wrote the config and stopped.
+        if (plan == UpgradePlan.FINISH_EARLIER_TRY) {
             BACKUP = earlier;
-            ZitiMc.LOG.info("[upgrade] Finishing an upgrade from 0.4.x that did not complete; the originals are in {}",
-                earlier.toAbsolutePath());
-        } else if (earlier != null && sameBytes(earlier.resolve(configFile.getFileName()), configFile)) {
-            BACKUP = earlier;
-            ZitiMc.LOG.info("[upgrade] Finishing an upgrade from 0.4.x that did not complete; the originals are in {}",
+            ModLog.LOG.info("[upgrade] Finishing an upgrade from 0.4.x that did not complete; the originals are in {}",
                 earlier.toAbsolutePath());
         } else {
             if (marked) {
-                ZitiMc.LOG.info("[upgrade] {} is in the 0.4.x format again (put back from a backup?); upgrading it"
+                ModLog.LOG.info("[upgrade] {} is in the 0.4.x format again (put back from a backup?); upgrading it"
                     + " again, with a new backup", configFile);
             }
             BACKUP = backup(modDir, configFile, identityFile(config), serversDat);
@@ -265,7 +255,7 @@ public final class Upgrade {
         SERVERS_TAGGED = serversDat != null && Files.isRegularFile(serversDat)
             ? ServerListFile.tagOpenZitiEntries(serversDat) : -1;
         if (SERVERS_TAGGED >= 0) {
-            ZitiMc.LOG.info("[upgrade] Tagged {} server-list entr{} from 0.4.x as OpenZiti", SERVERS_TAGGED,
+            ModLog.LOG.info("[upgrade] Tagged {} server-list entr{} from 0.4.x as OpenZiti", SERVERS_TAGGED,
                 SERVERS_TAGGED == 1 ? "y" : "ies");
         }
         if (legacy) {
@@ -278,11 +268,19 @@ public final class Upgrade {
         MIGRATING = true;
     }
 
+    /**
+     * What 0.4.x meant, as 0.5.0 settings: it hosted every LAN world, and a dedicated server, on OpenZiti when
+     * {@code serverEnabled} was on, and the screen's first choice stays that. The one rule, applied to the raw JSON
+     * before the config loads and again to the loaded config.
+     */
+    private static String lanNetworkFor(boolean serverEnabled) {
+        return serverEnabled ? Network.OPENZITI.id : Network.INTERNET.id;
+    }
+
     private static void applyTo(JsonObject config) {
         boolean serverEnabled = config.has("serverEnabled") && config.get("serverEnabled").isJsonPrimitive()
             && config.get("serverEnabled").getAsBoolean();
-        config.addProperty("lanNetwork", serverEnabled ? "openziti" : "internet");
-        config.addProperty("zrok2Mode", false);
+        config.addProperty("lanNetwork", lanNetworkFor(serverEnabled));
     }
 
     /**
@@ -291,15 +289,12 @@ public final class Upgrade {
      */
     public static boolean applyToConfig(ZitiMcConfig cfg) {
         if (!MIGRATING) return false;
-        // 0.4.x hosted every LAN world on OpenZiti when serverEnabled was on; keep that the screen's first choice.
-        cfg.lanNetwork = cfg.serverEnabled ? "openziti" : "internet";
-        // 0.4.x had no zrok: its dotless server names are OpenZiti services.
-        cfg.zrok2Mode = false;
-        // A 0.4.x dedicated server hosted on OpenZiti; say so rather than leave it to follow zrok2Mode.
-        cfg.serverNetwork = "openziti";
-        ZitiMc.LOG.info("[upgrade] 0.4.x config: identityPath={}, serverEnabled={}, serviceName={} kept;"
-            + " lanNetwork={}, serverNetwork=openziti, zrok2Mode=false", cfg.identityPath, cfg.serverEnabled,
-            cfg.serviceName, cfg.lanNetwork);
+        cfg.lanNetwork = lanNetworkFor(cfg.serverEnabled);
+        // A 0.4.x dedicated server hosted on OpenZiti; say so rather than leave the blank default to decide.
+        cfg.serverNetwork = Network.OPENZITI.id;
+        ModLog.LOG.info("[upgrade] 0.4.x config: identityPath={}, serverEnabled={}, serviceName={} kept;"
+            + " lanNetwork={}, serverNetwork={}", cfg.identityPath, cfg.serverEnabled, cfg.serviceName,
+            cfg.lanNetwork, cfg.serverNetwork);
         return true;
     }
 
@@ -325,9 +320,9 @@ public final class Upgrade {
             NOTICE = "OpenZiti MC upgraded your 0.4.x " + String.join(", ", what) + " to " + FORMAT
                 + ". The originals are backed up in " + gameDir().toAbsolutePath().normalize()
                     .relativize(BACKUP.toAbsolutePath().normalize()).toString().replace('\\', '/');
-            ZitiMc.LOG.info("[upgrade] Done: {}", NOTICE);
-        } catch (Throwable t) {
-            ZitiMc.LOG.error("[upgrade] Could not write the upgrade marker; the upgrade runs again next start", t);
+            ModLog.LOG.info("[upgrade] Done: {}", NOTICE);
+        } catch (Exception | LinkageError t) {
+            ModLog.LOG.error("[upgrade] Could not write the upgrade marker; the upgrade runs again next start", t);
         } finally {
             MIGRATING = false;
         }
@@ -342,29 +337,9 @@ public final class Upgrade {
         try {
             writeConfig(cfg);
             return true;
-        } catch (Throwable t) {
-            ZitiMc.LOG.error("[upgrade] Could not save the upgraded config/openziti.json", t);
+        } catch (Exception | LinkageError t) {
+            ModLog.LOG.error("[upgrade] Could not save the upgraded config/openziti.json", t);
             return false;
-        }
-    }
-
-    /**
-     * An install upgraded by an early 0.5.0 build recorded {@code serversDat: "pending"} and tagged the server list
-     * later, when Multiplayer was opened. That hook is gone: tag the list now, and record it done only after the file
-     * is replaced.
-     */
-    private static void finishPendingServerList(Path marker, JsonObject recorded, Path serversDat) {
-        try {
-            int tagged = Files.isRegularFile(serversDat) ? ServerListFile.tagOpenZitiEntries(serversDat) : 0;
-            ZitiMc.LOG.info("[upgrade] Tagged {} server-list entr{} from 0.4.x as OpenZiti (left pending by an"
-                + " earlier upgrade)", tagged, tagged == 1 ? "y" : "ies");
-            JsonObject m = recorded.deepCopy();
-            m.addProperty("serversDat", "done");
-            m.addProperty("serversTagged", tagged);
-            writeAtomically(marker, GSON.toJson(m).getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable t) {
-            ZitiMc.LOG.warn("[upgrade] Could not tag the server list left pending by an earlier upgrade; tried again"
-                + " next start: {}", t.toString());
         }
     }
 
@@ -384,7 +359,7 @@ public final class Upgrade {
     // -- files ----------------------------------------------------------------------------
 
     private static Path identityFile(JsonObject config) {
-        String p = "config/openziti/identity.json";
+        String p = ZitiMcConfig.DEFAULT_IDENTITY_PATH;
         if (config != null && config.has("identityPath") && config.get("identityPath").isJsonPrimitive()) {
             p = config.get("identityPath").getAsString();
         }
@@ -412,7 +387,7 @@ public final class Upgrade {
         if (serversDat != null) copy(serversDat, partial.resolve("servers.dat"), "servers.dat", manifest);
         Files.writeString(partial.resolve(BACKUP_DONE), manifest.toString(), StandardCharsets.UTF_8);
         move(partial, done);
-        ZitiMc.LOG.info("[upgrade] Backed up the 0.4.x files to {}:\n{}", done.toAbsolutePath(), manifest.toString().trim());
+        ModLog.LOG.info("[upgrade] Backed up the 0.4.x files to {}:\n{}", done.toAbsolutePath(), manifest.toString().trim());
         return done;
     }
 
@@ -462,7 +437,7 @@ public final class Upgrade {
         try {
             return readObject(marker);
         } catch (IOException e) {
-            ZitiMc.LOG.warn("[upgrade] Ignoring unreadable {}: {}", marker, e.getMessage());
+            ModLog.LOG.warn("[upgrade] Ignoring unreadable {}: {}", marker, e.getMessage());
             return null;
         }
     }
@@ -484,21 +459,8 @@ public final class Upgrade {
         return e.getAsJsonObject();
     }
 
-    /** Writes a temp file of its own beside {@code target} and moves it over, so two writers never share one. */
     static void writeAtomically(Path target, byte[] bytes) throws IOException {
-        Path dir = target.toAbsolutePath().getParent();
-        Files.createDirectories(dir);
-        Path tmp = Files.createTempFile(dir, target.getFileName() + ".", ".tmp");
-        try {
-            Files.write(tmp, bytes);
-            try {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+        org.openziti.minecraft.io.AtomicFiles.write(target, bytes, false);
     }
 
     private static void move(Path from, Path to) throws IOException {

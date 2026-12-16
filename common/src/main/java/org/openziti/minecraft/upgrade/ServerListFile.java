@@ -1,7 +1,7 @@
 package org.openziti.minecraft.upgrade;
 
+import org.openziti.minecraft.ModLog;
 import com.google.common.net.HostAndPort;
-import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.address.ZitiServiceAddress;
 import org.openziti.minecraft.net.Network;
 import org.openziti.minecraft.net.NetworkHolder;
@@ -26,6 +26,10 @@ import java.util.Map;
  * the new one is in place. This reads every tag and writes them back unchanged, adding only
  * {@link NetworkHolder#NBT_NETWORK}; the new file replaces the old in one move and {@code servers.dat_old} is not
  * touched. Hidden entries (Direct Connect) are in the same list and are tagged too.
+ *
+ * <p>The NBT is read by hand, not with Minecraft's {@code NbtIo}: this class is shared by every Minecraft version, and
+ * {@code NbtIo} and the tag accessors change signature between 1.20.1 and 26.x. The reader keeps every tag it does not
+ * touch as it was, which is what lets this write the file back.
  */
 final class ServerListFile {
 
@@ -68,7 +72,7 @@ final class ServerListFile {
             entry.put(NetworkHolder.NBT_NETWORK, new Object[]{STRING, Network.OPENZITI.id});
             tagged++;
             Object[] name = entry.get("name");
-            ZitiMc.LOG.info("[upgrade] Server entry '{}' ({}) is an OpenZiti service",
+            ModLog.LOG.info("[upgrade] Server entry '{}' ({}) is an OpenZiti service",
                 name != null && (int) name[0] == STRING ? name[1] : "", ip[1]);
         }
         if (tagged == 0) return 0;

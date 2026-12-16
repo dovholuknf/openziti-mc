@@ -1,8 +1,11 @@
 package org.openziti.minecraft.zrok2;
 
+import org.openziti.minecraft.ModLog;
+import org.openziti.minecraft.ShareRefusedException;
+import org.openziti.minecraft.SupersededException;
 import com.google.gson.JsonObject;
-import org.openziti.minecraft.ZitiMc;
-import org.openziti.minecraft.identity.PrivateFiles;
+import org.openziti.minecraft.Timeouts;
+import org.openziti.minecraft.io.PrivateFiles;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -41,10 +44,10 @@ public final class Zrok2Mode {
     public static final String MARKER = "openziti-mc";
 
     /** Do not retry a failed access for this long, so the server-list pinger does not hammer the API. */
-    private static final long ACCESS_RETRY_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private static final long ACCESS_RETRY_NANOS = Timeouts.ACCESS_RETRY.toNanos();
 
     /** Game exit waits at most this long for zrok2 to remove this game's accesses. */
-    private static final Duration RELEASE_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration RELEASE_TIMEOUT = Timeouts.ZROK_RELEASE;
 
     private final Zrok2Environment env;
     private final Zrok2Client client;
@@ -55,7 +58,18 @@ public final class Zrok2Mode {
 
     private record AccessFailure(long at, int status, String message, long waitNanos, boolean explained) {}
 
-    private volatile boolean lastReserveRemade;
+    /**
+     * What one {@link #reserveShare} did to the share, kept by the caller so two reserves never share a flag. It is
+     * {@link #remade()} once the share was deleted to make it again, even if the remake then failed: the token now
+     * names a new OpenZiti service, or none.
+     */
+    public static final class Reservation {
+        private volatile boolean remade;
+
+        public boolean remade() {
+            return remade;
+        }
+    }
 
     /** Id of this run; part of the access bind address so a crashed run's accesses can be found. */
     private String runId = "";
@@ -82,12 +96,13 @@ public final class Zrok2Mode {
             if (accountToken == null || accountToken.isBlank()) {
                 // Shown on the disconnect screen: no path, which wraps over several lines there.
                 throw new IOException("zrok is not set up on this computer. Enter your zrok enable token"
-                    + " on Add Server or Open to LAN, or run `zrok2 enable`.");
+                    + " in the game (Add Server, Open to LAN, or Host on OpenZiti / zrok... on 26.x), or run"
+                    + " `zrok2 enable`.");
             }
             enableLocked(root, accountToken, apiEndpoint);
         }
         Zrok2Environment env = Zrok2Environment.load(root);
-        ZitiMc.LOG.info("zrok2 mode: environment {} at {} (api {})", env.envZId(), root, env.apiEndpoint());
+        ModLog.LOG.info("zrok2 mode: environment {} at {} (api {})", env.envZId(), root, env.apiEndpoint());
         Zrok2Mode mode = new Zrok2Mode(env, Zrok2Ledger.open(ledgerDir));
         mode.removeLeftovers(keepShareToken);
         return mode;
@@ -124,31 +139,26 @@ public final class Zrok2Mode {
             if (zid.isEmpty() || cfg.isEmpty()) {
                 throw new IOException("zrok2 /enable answered without an identity; nothing was saved");
             }
-            ZitiMc.LOG.info("Enabling zrok2 environment {} at {} against {}", zid, root, apiEndpoint);
+            ModLog.LOG.info("Enabling zrok2 environment {} at {} against {}", zid, root, apiEndpoint);
             try {
                 Zrok2Environment.save(root, accountToken, zid, apiEndpoint, cfg);
             } catch (IOException | RuntimeException e) {
                 // Nothing usable is on disk, so a retry would enable another: remove this one.
                 try {
                     enabler.disable(zid);
-                    ZitiMc.LOG.warn("Saving zrok2 environment {} failed; disabled it again", zid);
+                    ModLog.LOG.warn("Saving zrok2 environment {} failed; disabled it again", zid);
                 } catch (IOException d) {
-                    ZitiMc.LOG.error("Saving zrok2 environment {} failed, and disabling it failed too ({});"
+                    ModLog.LOG.error("Saving zrok2 environment {} failed, and disabling it failed too ({});"
                         + " remove it on the zrok2 web console", zid, d.getMessage());
                 }
                 throw e;
             }
-            ZitiMc.LOG.info("Enabled zrok2 environment {} at {}", zid, root);
+            ModLog.LOG.info("Enabled zrok2 environment {} at {}", zid, root);
         }
     }
 
     public Zrok2Environment environment() {
         return env;
-    }
-
-    /** True when this game made an access to {@code shareToken} that it still holds. */
-    public boolean hasAccess(String shareToken) {
-        return accesses.containsKey(shareToken);
     }
 
     /**
@@ -180,8 +190,13 @@ public final class Zrok2Mode {
             } catch (IOException e) {
                 // Also on a 404, which zrok2 returns when the delete failed too: start-up checks the overview.
                 ledger.orphanAccess(env.apiEndpoint(), shareToken, leftover);
-                ZitiMc.LOG.warn("Earlier zrok2 access {} to '{}' not removed; kept for the next start: {}",
-                    leftover, shareToken, e.getMessage());
+                if (gone(e)) {
+                    ModLog.LOG.info("Earlier zrok2 access {} to '{}' is already gone or not removable; start-up"
+                        + " checks it", leftover, shareToken);
+                } else {
+                    ModLog.LOG.warn("Earlier zrok2 access {} to '{}' not removed; kept for the next start: {}",
+                        leftover, shareToken, e.getMessage());
+                }
             }
         }
         ledger.requireRecording();
@@ -193,7 +208,7 @@ public final class Zrok2Mode {
             accessMadeAt.put(shareToken, System.nanoTime());
             ledger.addAccess(env.apiEndpoint(), shareToken, frontendToken);
             accessFailures.remove(shareToken);
-            ZitiMc.LOG.info("zrok2 access to share '{}' created (frontend {})", shareToken, frontendToken);
+            ModLog.LOG.info("zrok2 access to share '{}' created (frontend {})", shareToken, frontendToken);
             return true;
         } catch (IOException e) {
             int status = e instanceof Zrok2Client.Zrok2Exception z ? z.status() : 0;
@@ -230,29 +245,19 @@ public final class Zrok2Mode {
         boolean shareLimited = false;
         if (e.status() == 401 || (op == Zrok2Limits.Op.ACCESS && e.status() == 404 && shareToken != null)) {
             try {
-                JsonObject ov = client.overview();
+                Overview ov = Overview.parse(client.overview());
                 tokenWorks = true;
-                boolean sawEnv = false;
                 boolean sawShare = false;
                 boolean limited = false;
-                if (ov.has("environments") && ov.get("environments").isJsonArray()) {
-                    for (var envEl : ov.getAsJsonArray("environments")) {
-                        JsonObject er = envEl.getAsJsonObject();
-                        JsonObject environment = er.has("environment") && er.get("environment").isJsonObject()
-                            ? er.getAsJsonObject("environment") : new JsonObject();
-                        if (envZId != null && envZId.equals(Zrok2Environment.string(environment, "zId"))) sawEnv = true;
-                        if (shareToken != null && er.has("shares") && er.get("shares").isJsonArray()) {
-                            for (var shEl : er.getAsJsonArray("shares")) {
-                                JsonObject sh = shEl.getAsJsonObject();
-                                if (shareToken.equals(Zrok2Environment.string(sh, "shareToken"))) {
-                                    sawShare = true;
-                                    limited = sh.has("limited") && sh.get("limited").getAsBoolean();
-                                }
-                            }
+                for (Overview.Env env : ov.environments()) {
+                    for (Overview.Share sh : env.shares()) {
+                        if (shareToken != null && shareToken.equals(sh.token())) {
+                            sawShare = true;
+                            limited = sh.limited();
                         }
                     }
                 }
-                if (envZId != null) envExists = sawEnv;
+                if (envZId != null) envExists = ov.environment(envZId) != null;
                 if (shareToken != null) {
                     shareExists = sawShare;
                     shareLimited = limited;
@@ -260,7 +265,7 @@ public final class Zrok2Mode {
             } catch (Zrok2Client.Zrok2Exception probe) {
                 if (probe.status() == 401) tokenWorks = Boolean.FALSE;
             } catch (IOException | RuntimeException probe) {
-                ZitiMc.LOG.info("Could not tell which zrok2 limit applies: {}", probe.getMessage());
+                ModLog.LOG.info("Could not tell which zrok2 limit applies: {}", probe.getMessage());
             }
         }
         if (e.status() == 401 && Boolean.FALSE.equals(tokenWorks)) {
@@ -269,7 +274,7 @@ public final class Zrok2Mode {
         }
         String msg = Zrok2Limits.explain(op, e, tokenWorks, envExists, shareExists, shareLimited);
         if (msg == null) return e;
-        ZitiMc.LOG.info("zrok2 limit: {} ({})", msg, e.getMessage());
+        ModLog.LOG.info("zrok2 limit: {} ({})", msg, e.getMessage());
         return new Zrok2Client.Zrok2Exception(e.status(), msg, e.retryAfter()).explain();
     }
 
@@ -277,7 +282,7 @@ public final class Zrok2Mode {
     public String accessFailureMessage(String shareToken) {
         AccessFailure f = accessFailures.get(shareToken);
         // Outlives the retry wait: a fallback dial can take 30 s to fail, and the reason should still be there.
-        if (f == null || System.nanoTime() - f.at() >= Math.max(f.waitNanos(), TimeUnit.MINUTES.toNanos(5))) return null;
+        if (f == null || System.nanoTime() - f.at() >= Math.max(f.waitNanos(), Timeouts.FAILURE_MEMORY.toNanos())) return null;
         return f.message();
     }
 
@@ -293,19 +298,13 @@ public final class Zrok2Mode {
      * {@code remake} is true. That drops every friend's access, so they must join again.
      * Otherwise hosting fails and says how to fix it.
      */
-    public String reserveShare(String token, boolean open, List<String> accessGrants, boolean remake)
-            throws IOException {
-        return reserveShare(token, open, accessGrants, remake, () -> true);
-    }
-
     /**
-     * {@link #reserveShare(String, boolean, List, boolean)} for a start that can be given up while it
+     * Reserves the share for a start that can be given up while it
      * runs: {@code wanted} is asked right before the share is made, deleted for a remake, and before its
      * grants change, and when it answers false nothing more is done to the share.
      */
     public String reserveShare(String token, boolean open, List<String> accessGrants, boolean remake,
-                               java.util.function.BooleanSupplier wanted) throws IOException {
-        lastReserveRemade = false;
+                               java.util.function.BooleanSupplier wanted, Reservation reservation) throws IOException {
         // Claimed before the share is read, and held from then on: a claim made after the read could follow another
         // game's remake of this share, and the decision below would rest on what the share was before it.
         boolean ledgerHeld = (!open || remake) && ledger.claim();
@@ -331,71 +330,98 @@ public final class Zrok2Mode {
                     + " config/openziti.json so the mod deletes and remakes it (friends must join again)");
             }
             if (shareOpen != open) {
-                // Deleting drops every friend's access, so refuse what zrok2 would refuse before that.
-                if (!open) checkEmails(accessGrants);
-                // Only a row keyed by this environment says the mod made this share: a bare-token row may be another's.
-                if (!shareOpen && ledger.grants(grantKey(token)) == null) {
-                    // If the remake failed, the share could only be made again with nobody allowed.
-                    throw new IOException("zrok2 share '" + token + "' was made outside this game, so the mod"
-                        + " does not know who may join it and cannot put them back if remaking it fails."
-                        + " Delete it with `zrok2 delete share " + token + "` and host again");
-                }
-                // Fail closed: the replacement's pending record and grant intent are written first, so a ledger
-                // that cannot take them stops here, before anything is deleted.
-                String key = grantKey(token);
-                List<String> grantsBefore = ledger.grants(key);
-                // What to put back if the remake fails, a pre-release's bare-token grants included.
-                List<String> restoreTo = grantsBefore == null ? List.of() : normalize(grantsBefore);
-                // zrok2 refuses to create a share while the account is over its data limit, but still deletes one:
-                // a remake then would leave no share at all.
-                requireNotLimited(token);
-                List<String> maybeBefore = ledger.maybeGrants(key);
-                // The old share's journal stays until the delete is confirmed: the replacement's grants are added
-                // to it, not written over it.
-                List<String> keep = new ArrayList<>(maybeBefore);
-                if (!open) normalize(accessGrants).stream().filter(x -> !keep.contains(x)).forEach(keep::add);
-                if (!wanted.getAsBoolean()) throw new ZitiMc.SupersededException();
-                String marker = journalCreate(token, open, accessGrants, keep);
-                // Once more after the journal write, the last moment before the delete: given up now, the intent is
-                // undone as for a refused delete. Given up while /unshare is out, the old share is put back below.
-                if (!wanted.getAsBoolean()) {
-                    ledger.removePendingCreate(env.envZId(), token, marker);
-                    ledger.restoreGrantState(key, grantsBefore, maybeBefore);
-                    throw new ZitiMc.SupersededException();
-                }
-                try {
-                    client.unshare(env.envZId(), token);
-                } catch (Zrok2Client.Zrok2Exception e) {
-                    if (definitelyRefused(e.status())) {
-                        ledger.removePendingCreate(env.envZId(), token, marker);
-                        ledger.restoreGrantState(key, grantsBefore, maybeBefore);
-                    }
-                    throw e;
-                }
-                lastReserveRemade = true;
-                ZitiMc.LOG.info("Deleted zrok2 share '{}' to remake it {}", token, open ? "open" : "closed");
-                // Given up while the delete was answered: the share is made again as it was (mode and the grants this
-                // game recorded), never in the mode the abandoned request asked for.
-                if (!wanted.getAsBoolean()) {
-                    ledger.removePendingCreate(env.envZId(), token, marker);
-                    ledger.restoreGrantState(key, grantsBefore, maybeBefore);
-                    ZitiMc.SupersededException superseded = new ZitiMc.SupersededException();
-                    restore(token, shareOpen, restoreTo, superseded);
-                    throw superseded;
-                }
-                try {
-                    return postCreate(token, open, accessGrants, marker);
-                } catch (IOException e) {
-                    restore(token, shareOpen, restoreTo, e);
-                    throw e;
-                }
+                return remakeShare(token, open, accessGrants, shareOpen, wanted, reservation);
             }
             if (!open) syncGrants(token, accessGrants, wanted);
-            ZitiMc.LOG.info("Using reserved zrok2 share '{}'", token);
+            ModLog.LOG.info("Using reserved zrok2 share '{}'", token);
             return token;
         }
         if (!open) requireLedger(ledgerHeld);
         return createNamed(token, open, accessGrants, wanted);
+    }
+
+    /**
+     * Test hook: true when the ledger can record a new resource. Called by reflection from the compat harness
+     * ({@code NegativeProbe}, check neg-two-instances-recording); nothing in the mod calls it.
+     */
+    public boolean ledgerRecording() {
+        return ledger.recording();
+    }
+
+    /**
+     * Deletes the share and makes it again as {@code open}: the journal and grant intent first, so a ledger that cannot
+     * take them stops before anything is deleted, and the old share put back if the remake fails or is given up.
+     */
+    private String remakeShare(String token, boolean open, List<String> accessGrants, boolean shareOpen,
+                               java.util.function.BooleanSupplier wanted, Reservation reservation) throws IOException {
+            // Deleting drops every friend's access, so refuse what zrok2 would refuse before that.
+            if (!open) checkEmails(accessGrants);
+            // Only a row keyed by this environment says the mod made this share: a bare-token row may be another's.
+            if (!shareOpen && ledger.grants(grantKey(token)) == null) {
+                // If the remake failed, the share could only be made again with nobody allowed.
+                throw new ShareRefusedException("zrok2 share '" + token + "' was made outside this game, so the mod"
+                    + " does not know who may join it and cannot put them back if remaking it fails."
+                    + " Delete it with `zrok2 delete share " + token + "` and host again");
+            }
+            // Fail closed: the replacement's pending record and grant intent are written first, so a ledger
+            // that cannot take them stops here, before anything is deleted.
+            String key = grantKey(token);
+            List<String> grantsBefore = ledger.grants(key);
+            // What to put back if the remake fails.
+            List<String> restoreTo = grantsBefore == null ? List.of() : normalize(grantsBefore);
+            // zrok2 refuses to create a share while the account is over its data limit, but still deletes one:
+            // a remake then would leave no share at all.
+            requireNotLimited(token);
+            List<String> maybeBefore = ledger.maybeGrants(key);
+            // The old share's journal stays until the delete is confirmed: the replacement's grants are added
+            // to it, not written over it.
+            List<String> keep = new ArrayList<>(maybeBefore);
+            if (!open) normalize(accessGrants).stream().filter(x -> !keep.contains(x)).forEach(keep::add);
+            if (!wanted.getAsBoolean()) throw new SupersededException();
+            String marker = journalCreate(token, open, accessGrants, keep);
+            // Once more after the journal write, the last moment before the delete: given up now, the intent is
+            // undone as for a refused delete. Given up while /unshare is out, the old share is put back below.
+            if (!wanted.getAsBoolean()) {
+                undoIntent(token, marker, key, grantsBefore, maybeBefore);
+                throw new SupersededException();
+            }
+            try {
+                client.unshare(env.envZId(), token);
+            } catch (Zrok2Client.Zrok2Exception e) {
+                if (definitelyRefused(e.status())) {
+                    undoIntent(token, marker, key, grantsBefore, maybeBefore);
+                }
+                throw e;
+            }
+            reservation.remade = true;
+            ModLog.LOG.info("Deleted zrok2 share '{}' to remake it {}", token, open ? "open" : "closed");
+            // Given up while the delete was answered: the share is made again as it was (mode and the grants this
+            // game recorded), never in the mode the abandoned request asked for.
+            if (!wanted.getAsBoolean()) {
+                undoIntent(token, marker, key, grantsBefore, maybeBefore);
+                SupersededException superseded = new SupersededException();
+                restore(token, shareOpen, restoreTo, superseded);
+                throw superseded;
+            }
+            try {
+                return postCreate(token, open, accessGrants, marker);
+            } catch (IOException e) {
+                restore(token, shareOpen, restoreTo, e);
+                throw e;
+            }
+        
+    }
+
+    /** Takes back the intent a remake wrote before it deleted the share: its pending record and its grant state. */
+    private void undoIntent(String token, String marker, String key, List<String> grantsBefore,
+                            List<String> maybeBefore) {
+        ledger.removePendingCreate(env.envZId(), token, marker);
+        ledger.restoreGrantState(key, grantsBefore, maybeBefore);
+    }
+
+    private static IOException friendListRefused(String token, Zrok2Client.Zrok2Exception cause) {
+        return new IOException("zrok2 refused the friend list for '" + token + "': every entry must be"
+            + " the email of a zrok2 account (" + cause.getMessage() + ")", cause);
     }
 
     /**
@@ -410,14 +436,6 @@ public final class Zrok2Mode {
     }
 
     /**
-     * True when the last {@link #reserveShare} deleted the share, even if it then failed: the
-     * token now names a new OpenZiti service, or none.
-     */
-    public boolean lastReserveRemade() {
-        return lastReserveRemade;
-    }
-
-    /**
      * Makes the share again as it was after a remake failed, so the token keeps working. The
      * friends' accesses are gone either way; they make new ones when they join. A closed share
      * gets back only the grants this game set: grants made with the CLI or web console are lost.
@@ -426,15 +444,15 @@ public final class Zrok2Mode {
         try {
             create(token, open, grants == null ? List.of() : grants, () -> true);
             if (open) {
-                ZitiMc.LOG.warn("Remaking zrok2 share '{}' failed ({}); made it again open, as before",
+                ModLog.LOG.warn("Remaking zrok2 share '{}' failed ({}); made it again open, as before",
                     token, why.getMessage());
             } else {
-                ZitiMc.LOG.warn("Remaking zrok2 share '{}' failed ({}); made it again closed with the {} friend(s)"
+                ModLog.LOG.warn("Remaking zrok2 share '{}' failed ({}); made it again closed with the {} friend(s)"
                     + " this game had allowed. Friends allowed with the zrok2 CLI or web console must be added again",
                     token, why.getMessage(), grants == null ? 0 : grants.size());
             }
         } catch (IOException e) {
-            ZitiMc.LOG.error("Remaking zrok2 share '{}' failed ({}), and making it again as before failed too ({});"
+            ModLog.LOG.error("Remaking zrok2 share '{}' failed ({}), and making it again as before failed too ({});"
                 + " host again to retry", token, why.getMessage(), e.getMessage());
         }
     }
@@ -469,14 +487,9 @@ public final class Zrok2Mode {
      * taken. Returns the full token; the caller must save its name so later starts reuse the
      * same share.
      */
-    public String reserveRandomShare(boolean open, List<String> accessGrants) throws IOException {
-        return reserveRandomShare(open, accessGrants, () -> true);
-    }
-
-    /** {@link #reserveRandomShare(boolean, List)}, stopping before any create once {@code wanted} answers false. */
+    /** Reserves a share with a random name, stopping before any create once {@code wanted} answers false. */
     public String reserveRandomShare(boolean open, List<String> accessGrants,
                                      java.util.function.BooleanSupplier wanted) throws IOException {
-        lastReserveRemade = false;
         if (!open) requireLedger(ledger.claim());
         Zrok2Client.Zrok2Exception last = null;
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -523,14 +536,14 @@ public final class Zrok2Mode {
         String frontendToken = accesses.remove(shareToken);
         accessMadeAt.remove(shareToken);
         if (frontendToken == null) return;
-        ZitiMc.LOG.info("zrok2 access to '{}' no longer lets this game dial; making a new one", shareToken);
+        ModLog.LOG.info("zrok2 access to '{}' no longer lets this game dial; making a new one", shareToken);
         // The ledger keeps the old access until zrok2 says it is gone, so a later start can still remove it.
         try {
             client.unaccess(env.envZId(), shareToken, frontendToken);
             ledger.removeAccess(shareToken, frontendToken);
         } catch (IOException e) {
             ledger.orphanAccess(env.apiEndpoint(), shareToken, frontendToken);
-            ZitiMc.LOG.info("Old zrok2 access {} to '{}' not removed: {}", frontendToken, shareToken, e.getMessage());
+            ModLog.LOG.info("Old zrok2 access {} to '{}' not removed: {}", frontendToken, shareToken, e.getMessage());
         }
     }
 
@@ -549,38 +562,24 @@ public final class Zrok2Mode {
         List<String> maybeBefore = ledger.maybeGrants(key);
         String marker = journalCreate(token, open, accessGrants, open ? List.of() : normalize(accessGrants));
         if (!wanted.getAsBoolean()) {
-            ledger.removePendingCreate(env.envZId(), token, marker);
-            ledger.restoreGrantState(key, ledger.grants(key), maybeBefore);
-            throw new ZitiMc.SupersededException();
+            undoIntent(token, marker, key, ledger.grants(key), maybeBefore);
+            throw new SupersededException();
         }
         return postCreate(token, open, accessGrants, marker);
     }
 
     /** Throws, before anything is deleted, when the account is over its data limit (GET /overview accountLimited). */
     private void requireNotLimited(String token) throws IOException {
-        JsonObject ov;
+        Overview ov;
         try {
-            ov = client.overview();
+            ov = Overview.parse(client.overview());
         } catch (IOException | RuntimeException e) {
             throw new IOException("zrok2 share '" + token + "' needs to be remade, but the mod could not check that"
                 + " your account is under its data limit first (" + e.getMessage() + "); try again in a moment", e);
         }
         // The overview cannot say whether a tcpTunnel create would be refused: accountLimited reports the latest
         // limit entry of any kind. So any sign of a limit, on the account or on a share, defers the remake.
-        boolean limited = ov.has("accountLimited") && ov.get("accountLimited").isJsonPrimitive()
-            && ov.get("accountLimited").getAsBoolean();
-        if (!limited && ov.has("environments") && ov.get("environments").isJsonArray()) {
-            for (var envEl : ov.getAsJsonArray("environments")) {
-                JsonObject er = envEl.getAsJsonObject();
-                if (er.has("limited") && er.get("limited").isJsonPrimitive() && er.get("limited").getAsBoolean()) limited = true;
-                if (er.has("shares") && er.get("shares").isJsonArray()) {
-                    for (var sh : er.getAsJsonArray("shares")) {
-                        JsonObject so = sh.getAsJsonObject();
-                        if (so.has("limited") && so.get("limited").isJsonPrimitive() && so.get("limited").getAsBoolean()) limited = true;
-                    }
-                }
-            }
-        }
+        boolean limited = ov.anyLimited();
         if (limited) {
             throw new IOException("zrok2 share '" + token + "' needs to be remade, but your account is over its data"
                 + " limit, and zrok2 would not let the mod create the new share after deleting the old one. The share"
@@ -626,9 +625,7 @@ public final class Zrok2Mode {
             throw e;
         }
         ledger.setGrants(key, wanted);
-        // A new share: grants a pre-release recorded under the bare token were on a share that is gone.
-        ledger.retireBare(created);
-        ZitiMc.LOG.info("Reserved zrok2 share '{}' ({} permission mode)", created, open ? "open" : "closed");
+        ModLog.LOG.info("Reserved zrok2 share '{}' ({} permission mode)", created, open ? "open" : "closed");
         return created;
     }
 
@@ -643,7 +640,6 @@ public final class Zrok2Mode {
         List<String> confirmedBefore = ledger.grants(key);
         List<String> before = confirmedBefore == null ? List.of() : confirmedBefore;
         List<String> maybe = ledger.maybeGrants(key);
-        warnBareRow(token);
         List<String> add = new ArrayList<>(wanted);
         add.removeAll(before);
         // Anything a request may have applied counts for revoking, but never as already done.
@@ -665,82 +661,71 @@ public final class Zrok2Mode {
         // The last moment before the request: given up now, its intent is taken back and nothing is sent.
         if (!stillWanted.getAsBoolean()) {
             ledger.restoreGrantState(key, confirmedBefore, maybe);
-            throw new ZitiMc.SupersededException();
+            throw new SupersededException();
         }
         try {
             client.updateAccessGrants(token, add, remove);
         } catch (Zrok2Client.Zrok2Exception e) {
             if (e.status() == 400 && !remove.isEmpty()) {
-                // zrok2 looks up the addresses it is asked to remove too, and refuses the whole request when one has
-                // no account. Redo it in parts: the additions, then each removal alone.
-                if (!stillWanted.getAsBoolean()) {
-                    // Given up while the batch was answered: its refusal changed nothing, so neither does this.
-                    ledger.restoreGrantState(key, confirmedBefore, maybe);
-                    throw new ZitiMc.SupersededException();
-                }
-                List<String> unconfirmed;
-                try {
-                    unconfirmed = applyInParts(token, add, remove, stillWanted);
-                } catch (PartsStopped stopped) {
-                    // Given up between requests. What was sent stays recorded: answered additions are confirmed,
-                    // and removals that went out stay in doubt. What was never sent goes back to how it was. With
-                    // no addition answered, a share with no confirmed row keeps none: an empty one would read as
-                    // "this game knows every grant" and let a later remake through.
-                    List<String> confirmed = new ArrayList<>(before);
-                    if (stopped.addsDone) add.stream().filter(x -> !confirmed.contains(x)).forEach(confirmed::add);
-                    confirmed.removeAll(stopped.removalsSent);
-                    List<String> doubt = new ArrayList<>(maybe);
-                    stopped.removalsSent.stream().filter(x -> !doubt.contains(x)).forEach(doubt::add);
-                    ledger.restoreGrantState(key, confirmedBefore == null && !stopped.addsDone ? null : confirmed, doubt);
-                    throw new ZitiMc.SupersededException();
-                } catch (Zrok2Client.Zrok2Exception again) {
-                    if (again.status() == 400) {
-                        ledger.restoreGrantState(key, confirmedBefore, maybe);
-                        throw new IOException("zrok2 refused the friend list for '" + token + "': every entry must be"
-                            + " the email of a zrok2 account (" + again.getMessage() + ")", again);
-                    }
-                    throw again;
-                }
-                // What is confirmed is the wanted list; revocations zrok2 would not confirm stay in doubt.
-                ledger.setGrantState(key, wanted, unconfirmed);
-                // Counts only: the emails are friends' accounts, and players post this log.
-                ZitiMc.LOG.info("zrok2 share '{}': allowed {} more friend(s), removed {}, {} removal(s) unconfirmed",
-                    token, add.size(), remove.stream().filter(x -> !unconfirmed.contains(x)).count(), unconfirmed.size());
+                syncGrantsInParts(token, key, wanted, add, remove, before, confirmedBefore, maybe, stillWanted);
                 return;
             }
             if (e.status() == 400) {
                 // A definite refusal changed nothing: the journal goes back to what it said before this request,
                 // so a mistyped address the player then removes is not requested for removal again.
                 ledger.restoreGrantState(key, confirmedBefore, maybe);
-                throw new IOException("zrok2 refused the friend list for '" + token + "': every entry must be"
-                    + " the email of a zrok2 account (" + e.getMessage() + ")", e);
+                throw friendListRefused(token, e);
             }
             throw e;
         }
         ledger.setGrants(key, wanted);
         // Counts only: the emails are friends' accounts, and players post this log.
-        ZitiMc.LOG.info("zrok2 share '{}': allowed {} more friend(s), removed {}", token, add.size(), remove.size());
+        ModLog.LOG.info("zrok2 share '{}': allowed {} more friend(s), removed {}", token, add.size(), remove.size());
     }
 
     /**
-     * A 0.5.0 pre-release recorded grants under the bare share token. Such a row names a token, not a share: it may
-     * be from a deleted share of another environment that reused the token, and revoking from it could take away a
-     * grant the player made on this share with the zrok2 CLI. So the mod neither adds, removes nor trusts those
-     * grants; they are left to the player, like grants made outside the mod, and the row stays in the ledger until
-     * this game creates a share with that token (then the share it named is gone). Said once per token per run.
+     * The batch was refused with a 400 while it held removals: redo it as the additions, then each removal alone, and
+     * record what zrok2 confirmed.
      */
-    private void warnBareRow(String token) {
-        List<String> bare = ledger.bareGrants(token);
-        if (bare == null || bare.isEmpty() || !bareWarned.add(token)) return;
+    private void syncGrantsInParts(String token, String key, List<String> wanted, List<String> add,
+                                   List<String> remove, List<String> before, List<String> confirmedBefore,
+                                   List<String> maybe, java.util.function.BooleanSupplier stillWanted)
+            throws IOException {
+        // zrok2 looks up the addresses it is asked to remove too, and refuses the whole request when one has
+        // no account. Redo it in parts: the additions, then each removal alone.
+        if (!stillWanted.getAsBoolean()) {
+            // Given up while the batch was answered: its refusal changed nothing, so neither does this.
+            ledger.restoreGrantState(key, confirmedBefore, maybe);
+            throw new SupersededException();
+        }
+        List<String> unconfirmed;
+        try {
+            unconfirmed = applyInParts(token, add, remove, stillWanted);
+        } catch (PartsStopped stopped) {
+            // Given up between requests. What was sent stays recorded: answered additions are confirmed,
+            // and removals that went out stay in doubt. What was never sent goes back to how it was. With
+            // no addition answered, a share with no confirmed row keeps none: an empty one would read as
+            // "this game knows every grant" and let a later remake through.
+            List<String> confirmed = new ArrayList<>(before);
+            if (stopped.addsDone) add.stream().filter(x -> !confirmed.contains(x)).forEach(confirmed::add);
+            confirmed.removeAll(stopped.removalsSent);
+            List<String> doubt = new ArrayList<>(maybe);
+            stopped.removalsSent.stream().filter(x -> !doubt.contains(x)).forEach(doubt::add);
+            ledger.restoreGrantState(key, confirmedBefore == null && !stopped.addsDone ? null : confirmed, doubt);
+            throw new SupersededException();
+        } catch (Zrok2Client.Zrok2Exception again) {
+            if (again.status() == 400) {
+                ledger.restoreGrantState(key, confirmedBefore, maybe);
+                throw friendListRefused(token, again);
+            }
+            throw again;
+        }
+        // What is confirmed is the wanted list; revocations zrok2 would not confirm stay in doubt.
+        ledger.setGrantState(key, wanted, unconfirmed);
         // Counts only: the emails are friends' accounts, and players post this log.
-        ZitiMc.LOG.warn("An earlier 0.5.0 test build recorded {} friend(s) for zrok2 share '{}' without saying which"
-            + " share they were set on, so the mod leaves them alone. Anyone you took off the list since then may"
-            + " still be allowed: check with the zrok2 web console, or remove them with `zrok2 modify share {}"
-            + " --remove-access-grant <email>`. The list is under grants.{} in zrok2-ledger.json",
-            bare.size(), token, token, token);
+        ModLog.LOG.info("zrok2 share '{}': allowed {} more friend(s), removed {}, {} removal(s) unconfirmed",
+            token, add.size(), remove.stream().filter(x -> !unconfirmed.contains(x)).count(), unconfirmed.size());
     }
-
-    private final java.util.Set<String> bareWarned = ConcurrentHashMap.newKeySet();
 
     /**
      * The additions in one request, then each removal in its own. A removal zrok2 answers with 400 is an address
@@ -763,7 +748,7 @@ public final class Zrok2Mode {
                 // zrok2 answers 400 both for an address with no account (no grant to revoke) and for a failed
                 // account lookup, so the revocation cannot be called done. It stays in the journal for the next try.
                 unconfirmed.add(r);
-                ZitiMc.LOG.warn("zrok2 refused to revoke '{}' on '{}' ({}). Either there is no zrok2 account by that"
+                ModLog.LOG.warn("zrok2 refused to revoke '{}' on '{}' ({}). Either there is no zrok2 account by that"
                     + " address, or the lookup failed and the friend may still have access. The mod keeps trying at"
                     + " each start; to revoke now, use the zrok2 web console", r, token, e.getMessage());
             }
@@ -818,11 +803,11 @@ public final class Zrok2Mode {
                 try {
                     client.unaccess(env.envZId(), shareToken, frontendToken, RELEASE_TIMEOUT);
                     ledger.removeAccess(shareToken, frontendToken);
-                    ZitiMc.LOG.info("zrok2 access to '{}' removed", shareToken);
+                    ModLog.LOG.info("zrok2 access to '{}' removed", shareToken);
                 } catch (IOException e) {
                     // A 404 is not proof it is gone: the record stays for the start-up check against the overview.
                     if (gone(e)) ledger.orphanAccess(env.apiEndpoint(), shareToken, frontendToken);
-                    ZitiMc.LOG.warn("Failed to remove zrok2 access to '{}': {}", shareToken, e.getMessage());
+                    ModLog.LOG.warn("Failed to remove zrok2 access to '{}': {}", shareToken, e.getMessage());
                 }
             }, "zrok2-unaccess");
             t.setDaemon(true);
@@ -843,7 +828,7 @@ public final class Zrok2Mode {
     }
 
     /** A record touched within this long may belong to a create the controller has not committed yet. */
-    private static final long RACE_MS = TimeUnit.MINUTES.toMillis(10);
+    private static final long RACE_MS = Timeouts.CLEANUP_RACE.toMillis();
 
     /**
      * Cleans up after a crashed or killed game. It only deletes what it can identify exactly, and
@@ -882,47 +867,29 @@ public final class Zrok2Mode {
         ledger.setEnv(env.envZId());
         runId = ledger.startRun(env.envZId(), api);
 
-        JsonObject overview = null;
+        Overview overview = null;
         try {
-            overview = client.overview();
+            overview = Overview.parse(client.overview());
         } catch (IOException | RuntimeException e) {
-            ZitiMc.LOG.info("Could not list zrok2 resources to look for leftovers: {}", e.getMessage());
+            ModLog.LOG.info("Could not list zrok2 resources to look for leftovers: {}", e.getMessage());
         }
-        java.util.Set<String> envsSeen = overview == null ? java.util.Set.of() : environmentsIn(overview);
-        java.util.Set<String> frontendsSeen = overview == null ? java.util.Set.of() : frontendsIn(overview);
+        java.util.Set<String> envsSeen = overview == null ? java.util.Set.of() : overview.environmentIds();
+        java.util.Set<String> frontendsSeen = overview == null ? java.util.Set.of() : overview.frontendTokens();
 
-        for (Zrok2Ledger.Orphan o : ledger.orphans()) {
-            if (!o.api().equals(api) && !o.api().isEmpty()) continue; // another controller: not ours to ask
-            try {
-                client.unaccess(o.env(), o.share(), o.frontend());
-                removed++;
-                ledger.removeOrphan(o);
-                ZitiMc.LOG.info("Removed leftover zrok2 access {} to '{}'", o.frontend(), o.share());
-            } catch (IOException ioe) {
-                if (gone(ioe) && envsSeen.contains(o.env()) && !frontendsSeen.contains(o.frontend())) {
-                    ledger.removeOrphan(o);
-                    continue;
-                }
-                failed++;
-                ZitiMc.LOG.info("Leftover zrok2 access {} not removed: {}", o.frontend(), ioe.getMessage());
-            }
-        }
+        ReconcileResult orphans = removeOrphans(api, envsSeen, frontendsSeen);
+        removed += orphans.removed();
+        failed += orphans.failed();
 
         // Shares to report: "environment/token".
         java.util.List<String> manual = new ArrayList<>();
-        java.util.Set<String> matchedRuns = new java.util.HashSet<>();
         if (overview != null && (!earlierRuns.isEmpty() || !pending.isEmpty())) {
-            int[] r = reconcile(overview, earlierRuns, pending, manual, matchedRuns);
-            removed += r[0];
-            failed += r[1];
+            ReconcileResult r = reconcile(overview, earlierRuns, pending, manual);
+            removed += r.removed();
+            failed += r.failed();
             long now = System.currentTimeMillis();
             for (Zrok2Ledger.Run run : earlierRuns) {
-                // A run from an earlier build has no environment or controller: any overview could be from the
-                // wrong account, so it is retired only once an access of that run was found and removed.
-                boolean legacy = run.env().isEmpty();
-                boolean seen = legacy ? matchedRuns.contains(run.id())
-                    : run.api().equals(api) && envsSeen.contains(run.env());
-                if (seen && now - run.at() > RACE_MS && r[1] == 0) ledger.retireRun(run.id());
+                boolean seen = run.api().equals(api) && envsSeen.contains(run.env());
+                if (seen && now - run.at() > RACE_MS && r.failed() == 0) ledger.retireRun(run.id());
             }
             for (Zrok2Ledger.Pending p : pending) {
                 boolean seen = !p.env().isEmpty() && (p.api().isEmpty() || p.api().equals(api))
@@ -931,6 +898,35 @@ public final class Zrok2Mode {
                 if (seen && !stillThere && now - p.at() > RACE_MS) ledger.removePendingCreate(p.env(), p.token(), p.marker());
             }
         }
+        reportLeftovers(removed, failed, manual, api);
+    }
+
+    /** Removes the accesses the ledger lists as orphans of this controller; one that fails stays for the next start. */
+    private ReconcileResult removeOrphans(String api, java.util.Set<String> envsSeen,
+                                          java.util.Set<String> frontendsSeen) {
+        int removed = 0;
+        int failed = 0;
+        for (Zrok2Ledger.Orphan o : ledger.orphans()) {
+            if (!o.api().equals(api) && !o.api().isEmpty()) continue; // another controller: not ours to ask
+            try {
+                client.unaccess(o.env(), o.share(), o.frontend());
+                removed++;
+                ledger.removeOrphan(o);
+                ModLog.LOG.info("Removed leftover zrok2 access {} to '{}'", o.frontend(), o.share());
+            } catch (IOException ioe) {
+                if (gone(ioe) && envsSeen.contains(o.env()) && !frontendsSeen.contains(o.frontend())) {
+                    ledger.removeOrphan(o);
+                    continue;
+                }
+                failed++;
+                ModLog.LOG.info("Leftover zrok2 access {} not removed: {}", o.frontend(), ioe.getMessage());
+            }
+        }
+        return new ReconcileResult(removed, failed);
+    }
+
+    /** Tells the player, in one line, what the start removed or left; the full text goes to the log. */
+    private void reportLeftovers(int removed, int failed, List<String> manual, String api) {
         // One short line: the toast does not wrap. The full text is in the log.
         StringBuilder note = new StringBuilder();
         if (removed > 0) {
@@ -938,47 +934,21 @@ public final class Zrok2Mode {
         }
         if (!manual.isEmpty()) {
             note.append("Leftover share: see latest.log for cleanup.");
-            ZitiMc.LOG.info("A zrok2 share the game was creating when it stopped may still be in your account"
+            ModLog.LOG.info("A zrok2 share the game was creating when it stopped may still be in your account"
                 + " (controller {}). If you do not use it, delete it against that zrok account (the one whose token"
                 + " the mod used; with the CLI it must be enabled for that controller) or in its web console:", api);
             for (String m : manual) {
                 int slash = m.indexOf('/');
-                ZitiMc.LOG.info("    zrok2 delete share {} --envzid {}", m.substring(slash + 1), m.substring(0, slash));
+                ModLog.LOG.info("    zrok2 delete share {} --envzid {}", m.substring(slash + 1), m.substring(0, slash));
             }
         }
         if (failed > 0) {
-            ZitiMc.LOG.info("{} leftover zrok2 item(s) could not be removed; kept for the next start", failed);
+            ModLog.LOG.info("{} leftover zrok2 item(s) could not be removed; kept for the next start", failed);
         }
         if (note.length() > 0) {
             cleanupNotice = note.toString().trim();
-            ZitiMc.LOG.info(cleanupNotice);
+            ModLog.LOG.info(cleanupNotice);
         }
-    }
-
-    private static java.util.Set<String> environmentsIn(JsonObject overview) {
-        java.util.Set<String> out = new java.util.HashSet<>();
-        if (!overview.has("environments") || !overview.get("environments").isJsonArray()) return out;
-        for (var envEl : overview.getAsJsonArray("environments")) {
-            JsonObject er = envEl.getAsJsonObject();
-            if (er.has("environment") && er.get("environment").isJsonObject()) {
-                out.add(Zrok2Environment.string(er.getAsJsonObject("environment"), "zId"));
-            }
-        }
-        return out;
-    }
-
-    private static java.util.Set<String> frontendsIn(JsonObject overview) {
-        java.util.Set<String> out = new java.util.HashSet<>();
-        if (!overview.has("environments") || !overview.get("environments").isJsonArray()) return out;
-        for (var envEl : overview.getAsJsonArray("environments")) {
-            JsonObject er = envEl.getAsJsonObject();
-            if (er.has("frontends") && er.get("frontends").isJsonArray()) {
-                for (var fe : er.getAsJsonArray("frontends")) {
-                    out.add(Zrok2Environment.string(fe.getAsJsonObject(), "frontendToken"));
-                }
-            }
-        }
-        return out;
     }
 
     /**
@@ -986,61 +956,45 @@ public final class Zrok2Mode {
      * removal fails goes to the ledger's unresolved list. Pending shares found with their exact
      * marker are only reported (added to {@code manual}).
      *
-     * @return {removed, failed}
      */
-    private int[] reconcile(JsonObject overview, List<Zrok2Ledger.Run> earlierRuns,
-                            List<Zrok2Ledger.Pending> pending, List<String> manual,
-                            java.util.Set<String> matchedRuns) {
+    private ReconcileResult reconcile(Overview overview, List<Zrok2Ledger.Run> earlierRuns,
+                                      List<Zrok2Ledger.Pending> pending, List<String> manual) {
         int removed = 0;
         int failed = 0;
-        if (!overview.has("environments") || !overview.get("environments").isJsonArray()) return new int[] {0, 0};
         java.util.Set<String> runIds = new java.util.HashSet<>();
         earlierRuns.forEach(r -> runIds.add(r.id()));
-        for (var envEl : overview.getAsJsonArray("environments")) {
-            JsonObject er = envEl.getAsJsonObject();
-            JsonObject environment = er.has("environment") && er.get("environment").isJsonObject()
-                ? er.getAsJsonObject("environment") : new JsonObject();
-            String envZId = Zrok2Environment.string(environment, "zId");
+        for (Overview.Env environment : overview.environments()) {
+            String envZId = environment.zId();
             if (envZId.isEmpty()) continue;
-            if (er.has("frontends") && er.get("frontends").isJsonArray()) {
-                for (var feEl : er.getAsJsonArray("frontends")) {
-                    JsonObject fe = feEl.getAsJsonObject();
-                    String bind = Zrok2Environment.string(fe, "bindAddress");
-                    String runOf = earlierRunOf(bind, runIds);
-                    if (runOf == null) continue;
-                    String share = Zrok2Environment.string(fe, "shareToken");
-                    String frontend = Zrok2Environment.string(fe, "frontendToken");
-                    try {
-                        client.unaccess(envZId, share, frontend);
-                        removed++;
-                        matchedRuns.add(runOf);
-                        ZitiMc.LOG.info("Removed orphaned zrok2 access {} to '{}' ({})", frontend, share, bind);
-                    } catch (IOException ioe) {
-                        failed++;
-                        ledger.addOrphan(new Zrok2Ledger.Orphan(envZId, env.apiEndpoint(), share, frontend));
-                        ZitiMc.LOG.info("Orphaned zrok2 access {} not removed: {}", frontend, ioe.getMessage());
-                    }
+            for (Overview.Frontend fe : environment.frontends()) {
+                if (earlierRunOf(fe.bindAddress(), runIds) == null) continue;
+                try {
+                    client.unaccess(envZId, fe.shareToken(), fe.token());
+                    removed++;
+                    ModLog.LOG.info("Removed orphaned zrok2 access {} to '{}' ({})", fe.token(), fe.shareToken(),
+                        fe.bindAddress());
+                } catch (IOException ioe) {
+                    failed++;
+                    ledger.addOrphan(new Zrok2Ledger.Orphan(envZId, env.apiEndpoint(), fe.shareToken(), fe.token()));
+                    ModLog.LOG.info("Orphaned zrok2 access {} not removed: {}", fe.token(), ioe.getMessage());
                 }
             }
-            if (er.has("shares") && er.get("shares").isJsonArray()) {
-                for (var shEl : er.getAsJsonArray("shares")) {
-                    JsonObject sh = shEl.getAsJsonObject();
-                    String token = Zrok2Environment.string(sh, "shareToken");
-                    String target = Zrok2Environment.string(sh, "target");
-                    for (Zrok2Ledger.Pending p : pending) {
-                        if (!p.env().equals(envZId) || !p.token().equals(token)) continue;
-                        // An older record has no marker: the share may be one the player chose to keep.
-                        if (p.marker().isEmpty() || p.marker().equals(target)) {
-                            if (!manual.contains(envZId + "/" + token)) manual.add(envZId + "/" + token);
-                            ZitiMc.LOG.info("zrok2 share '{}' may be a leftover of a game that stopped while creating it;"
-                                + " not deleting it automatically", token);
-                        }
+            for (Overview.Share sh : environment.shares()) {
+                for (Zrok2Ledger.Pending p : pending) {
+                    if (!p.env().equals(envZId) || !p.token().equals(sh.token())) continue;
+                    if (p.marker().equals(sh.target())) {
+                        if (!manual.contains(envZId + "/" + sh.token())) manual.add(envZId + "/" + sh.token());
+                        ModLog.LOG.info("zrok2 share '{}' may be a leftover of a game that stopped while creating it;"
+                            + " not deleting it automatically", sh.token());
                     }
                 }
             }
         }
-        return new int[] {removed, failed};
+        return new ReconcileResult(removed, failed);
     }
+
+    /** What {@link #reconcile} did: accesses removed, and removals that failed and were kept for the next start. */
+    private record ReconcileResult(int removed, int failed) {}
 
     /** The id of the earlier run that made an access with this bind address, or null when it is not ours. */
     private static String earlierRunOf(String bindAddress, java.util.Set<String> runIds) {

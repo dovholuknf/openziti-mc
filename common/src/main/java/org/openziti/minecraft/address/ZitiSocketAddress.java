@@ -20,18 +20,29 @@ public final class ZitiSocketAddress extends InetSocketAddress {
     private final String serviceName;
     private final Network network;
     private final String identity;
+    private final String refusal;
 
     /**
      * @param network  {@link Network#OPENZITI} or {@link Network#ZROK}
      * @param identity OpenZiti identity file, null for the default; unused for zrok
      */
     public ZitiSocketAddress(String serviceName, Network network, String identity) {
+        this(serviceName, network, identity, null);
+    }
+
+    /** @param refusal why this address is not dialed (the join fails with it), or null */
+    public ZitiSocketAddress(String serviceName, Network network, String identity, String refusal) {
         // Wildcard address, port 0. Never used for a real TCP connect because the
         // Connection mixin substitutes a ZitiAddress.Dial before any socket op runs.
         super(0);
         this.serviceName = serviceName;
         this.network = network;
         this.identity = identity;
+        this.refusal = refusal;
+    }
+
+    public String getRefusal() {
+        return refusal;
     }
 
     public Network getNetwork() {

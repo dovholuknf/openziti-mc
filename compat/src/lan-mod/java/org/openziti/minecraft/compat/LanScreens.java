@@ -28,9 +28,7 @@ final class LanScreens {
     }
 
     static Object[] networks() throws Exception {
-        Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
-        Method valueOf = network.getMethod("valueOf", String.class);
-        return new Object[] {valueOf.invoke(null, "OPENZITI"), valueOf.invoke(null, "ZROK")};
+        return new Object[] {ModApi.network("OPENZITI"), ModApi.network("ZROK")};
     }
 
     /** Fills the config the screen reads, opens it fresh on zrok and presses Start, as a player would. */
@@ -44,14 +42,12 @@ final class LanScreens {
     }
 
     private static void hostOn(Minecraft mc, String networkName, String shareName) throws Exception {
-        Class<?> zitiMc = Class.forName("org.openziti.minecraft.ZitiMc");
-        Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
-        Object zrok = network.getMethod("valueOf", String.class).invoke(null, networkName);
-        Object cfg = zitiMc.getMethod("config").invoke(null);
-        cfg.getClass().getField("lanNetwork").set(cfg, network.getField("id").get(zrok));
-        cfg.getClass().getField(networkName.equals("ZROK") ? "zrok2ShareName" : "serviceName").set(cfg, shareName);
-        cfg.getClass().getField("zrok2ShareOpen").set(cfg, false);
-        cfg.getClass().getField("zrok2AccessGrants").set(cfg, new java.util.ArrayList<String>());
+        Object zrok = ModApi.network(networkName);
+        Object cfg = ModApi.config();
+        ModApi.set(cfg, "lanNetwork", ModApi.networkId(zrok));
+        ModApi.set(cfg, networkName.equals("ZROK") ? "zrok2ShareName" : "serviceName", shareName);
+        ModApi.set(cfg, "zrok2ShareOpen", false);
+        ModApi.set(cfg, "zrok2AccessGrants", new java.util.ArrayList<String>());
         // The harness's players are offline dev accounts, which an online-mode host turns away ("Invalid session").
         mc.getSingleplayerServer().setUsesAuthentication(false);
         Screen screen = (Screen) Class.forName(HOST_WORLD).getMethod("create", Screen.class)

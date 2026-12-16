@@ -11,9 +11,6 @@ public interface IdentityProvider {
      */
     ZitiContext load() throws IOException;
 
-    /** Human-readable label for logs and UI. */
-    String describe();
-
     /**
      * Drops the cached context so the next {@link #load()} builds a new one. The caller owns
      * the old context and must remove it.

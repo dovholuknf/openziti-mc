@@ -50,10 +50,7 @@ public final class ZitiMcModMenu implements ModMenuApi {
             // Cloth saves each field in turn, then runs the saving runnable. The share fields are kept
             // here and written there all at once under the settings lock, so a /publish committing an
             // older start's share never sees half of them.
-            String[] newName = {cfg.zrok2ShareName};
-            boolean[] newOpen = {cfg.zrok2ShareOpen};
-            List<List<String>> newGrants = new java.util.ArrayList<>();
-            newGrants.add(cfg.zrok2AccessGrants);
+            Draft draft = new Draft(cfg.zrok2ShareName, cfg.zrok2ShareOpen, cfg.zrok2AccessGrants);
 
             ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
@@ -65,9 +62,9 @@ public final class ZitiMcModMenu implements ModMenuApi {
                         liveOpen = cfg.zrok2ShareOpen;
                         liveName = cfg.zrok2ShareName;
                         List<String> liveGrants = cfg.zrok2AccessGrants == null ? List.of() : cfg.zrok2AccessGrants;
-                        List<String> editedGrants = newGrants.get(0) == null ? List.of() : newGrants.get(0);
-                        String name = java.util.Objects.equals(newName[0], nameBefore) ? liveName : newName[0];
-                        boolean open = newOpen[0] == openBefore ? liveOpen : newOpen[0];
+                        List<String> editedGrants = draft.grants == null ? List.of() : draft.grants;
+                        String name = java.util.Objects.equals(draft.name, nameBefore) ? liveName : draft.name;
+                        boolean open = draft.open == openBefore ? liveOpen : draft.open;
                         List<String> grants = editedGrants.equals(grantsBefore) ? liveGrants : editedGrants;
                         if (!java.util.Objects.equals(name, liveName) || open != liveOpen || !grants.equals(liveGrants)) {
                             // A start still running was asked for the settings these replace.
@@ -90,7 +87,7 @@ public final class ZitiMcModMenu implements ModMenuApi {
                 });
 
             ConfigEntryBuilder eb = builder.entryBuilder();
-            ConfigCategory cat = builder.getOrCreateCategory(Component.literal("Settings"));
+            ConfigCategory cat = builder.getOrCreateCategory(Component.translatable("text.openziti.settings.title"));
 
             // -- Status ----------------------------------------------------------
 
@@ -119,18 +116,18 @@ public final class ZitiMcModMenu implements ModMenuApi {
                 .setDefaultValue(Zrok2Tokens::randomName)
                 .setErrorSupplier(v -> Optional.ofNullable(Zrok2Tokens.problem(v)).map(Component::literal))
                 .setTooltip(Component.translatable(KEY + "zrok2ShareName.@Tooltip"))
-                .setSaveConsumer(v -> newName[0] = Zrok2Tokens.name(v))
+                .setSaveConsumer(v -> draft.name = Zrok2Tokens.name(v))
                 .build());
             share.add(eb.startBooleanToggle(Component.translatable(KEY + "zrok2ShareOpen"), cfg.zrok2ShareOpen)
                 .setDefaultValue(false)
-                .setYesNoTextSupplier(open -> Component.literal(open ? "Any zrok Account" : "Closed"))
+                .setYesNoTextSupplier(open -> Component.translatable(open ? "text.openziti.settings.shareOpen" : "text.openziti.settings.shareClosed"))
                 .setTooltip(Component.translatable(KEY + "zrok2ShareOpen.@Tooltip"))
-                .setSaveConsumer(v -> newOpen[0] = v)
+                .setSaveConsumer(v -> draft.open = v)
                 .build());
             share.add(eb.startStrList(Component.translatable(KEY + "zrok2AccessGrants"), cfg.zrok2AccessGrants)
                 .setDefaultValue(List.of())
                 .setTooltip(Component.translatable(KEY + "zrok2AccessGrants.@Tooltip"))
-                .setSaveConsumer(v -> newGrants.set(0, NetworkScreens.emails(String.join(",", v))))
+                .setSaveConsumer(v -> draft.grants = NetworkScreens.emails(String.join(",", v)))
                 .build());
             cat.addEntry(share.build());
 
@@ -138,7 +135,7 @@ public final class ZitiMcModMenu implements ModMenuApi {
             // identityPath is not a field: the status line shows it, and Add Server and Open to
             // LAN choose it with a file picker. A hand edit of config/openziti.json still works.
 
-            SubCategoryBuilder oz = eb.startSubCategory(Component.literal("OpenZiti"));
+            SubCategoryBuilder oz = eb.startSubCategory(Component.translatable("text.openziti.settings.openziti"));
             oz.setExpanded(true);
             oz.add(eb.startStrField(Component.translatable(KEY + "serviceName"), cfg.serviceName)
                 .setDefaultValue("openziti-mc")
@@ -154,11 +151,10 @@ public final class ZitiMcModMenu implements ModMenuApi {
             server.add(eb.startSelector(Component.translatable(KEY + "serverNetwork"),
                     new Network[] {Network.INTERNET, Network.OPENZITI, Network.ZROK}, !cfg.serverEnabled ? Network.INTERNET : ZitiMc.serverNetwork(cfg))
                 .setDefaultValue(Network.INTERNET)
-                .setNameProvider(n -> Component.literal(n == Network.INTERNET ? "Plain TCP (vanilla)" : n.hostLabel))
+                .setNameProvider(n -> n == Network.INTERNET ? Component.translatable("text.openziti.settings.plainTcp") : Component.literal(n.hostLabel))
                 .setTooltip(Component.translatable(KEY + "serverNetwork.@Tooltip"))
                 .setSaveConsumer(n -> {
                     cfg.serverEnabled = n != Network.INTERNET;
-                    // zrok2Mode is left alone: it also picks how old dotless server entries are joined.
                     if (n != Network.INTERNET) cfg.serverNetwork = n.id;
                 })
                 .build());
@@ -166,6 +162,22 @@ public final class ZitiMcModMenu implements ModMenuApi {
 
             return builder.build();
         };
+    }
+
+    /**
+     * The share fields as the player edits them. Cloth saves each field in turn, then runs the saving runnable, which
+     * writes them all at once under the settings lock.
+     */
+    private static final class Draft {
+        String name;
+        boolean open;
+        List<String> grants;
+
+        Draft(String name, boolean open, List<String> grants) {
+            this.name = name;
+            this.open = open;
+            this.grants = grants;
+        }
     }
 
     /** Through ZitiMc.saveConfig, the one writer of config/openziti.json, so it never overlaps a /publish save. */
@@ -191,10 +203,8 @@ public final class ZitiMcModMenu implements ModMenuApi {
         boolean modeChanged = !nameChanged && cfg.zrok2ShareOpen != openBefore;
         if (!nameChanged && !modeChanged) return;
 
-        // Cloth opens its next screen after this runnable returns. Queue from another thread so
-        // the question opens after that screen, then return to it.
         Minecraft mc = Minecraft.getInstance();
-        CompletableFuture.runAsync(() -> mc.execute(() -> {
+        afterNextScreen(mc, () -> {
             Screen next = ClientUi.screen(mc);
             it.unimi.dsi.fastutil.booleans.BooleanConsumer answer = yes -> {
                 synchronized (ZitiMc.SETTINGS_LOCK) {
@@ -215,7 +225,16 @@ public final class ZitiMcModMenu implements ModMenuApi {
             ClientUi.setScreen(mc, nameChanged
                 ? NetworkScreens.confirmNameScreen(answer, newName, oldName)
                 : NetworkScreens.confirmModeScreen(answer, cfg.zrok2ShareOpen, oldToken));
-        }));
+        });
+    }
+
+    /**
+     * Runs {@code action} on the client thread after the screen Cloth Config opens when its save callback returns,
+     * so a question asked from that callback opens over that screen. A task queued from another thread cannot run
+     * before the callback has returned.
+     */
+    private static void afterNextScreen(Minecraft mc, Runnable action) {
+        CompletableFuture.runAsync(() -> mc.execute(action));
     }
 
     /** {@code path} relative to the game folder when it is inside it, so it fits on one line. */
@@ -224,59 +243,69 @@ public final class ZitiMcModMenu implements ModMenuApi {
         try {
             Path game = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
             if (p.startsWith(game)) return game.relativize(p).toString().replace('\\', '/');
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError ignored) {
             // the full path is fine too
         }
         return p.toString();
     }
 
-    private static MutableComponent line(String label, String state, ChatFormatting color) {
-        return Component.literal(label + ": ").withStyle(ChatFormatting.WHITE)
-            .append(Component.literal(state).withStyle(color));
+    private static MutableComponent line(Component label, Component state, ChatFormatting color) {
+        return Component.empty().append(label.copy().append(": ").withStyle(ChatFormatting.WHITE))
+            .append(state.copy().withStyle(color));
     }
 
-    private static Component gray(String text) {
-        return Component.literal(text).withStyle(ChatFormatting.GRAY);
+    private static MutableComponent line(String label, String state, ChatFormatting color) {
+        return line(Component.translatable("text.openziti.status." + label),
+            Component.translatable("text.openziti.status." + state), color);
+    }
+
+    private static Component gray(String key) {
+        return Component.translatable("text.openziti.status." + key).withStyle(ChatFormatting.GRAY);
     }
 
     private static Component identityStatus(String identityPath) {
         Path p = Paths.get(identityPath);
         if (Files.isRegularFile(p)) {
-            return line("OpenZiti identity", "found", ChatFormatting.GREEN).append(gray("  " + shortPath(p)));
+            return line("identity", "found", ChatFormatting.GREEN)
+                .append(Component.literal("  " + shortPath(p)).withStyle(ChatFormatting.GRAY));
         }
-        return line("OpenZiti identity", "none yet", ChatFormatting.YELLOW)
-            .append(gray("  Choose one on Add Server or Open to LAN."));
+        return line("identity", "identityNone", ChatFormatting.YELLOW).append(gray("identityHint"));
     }
 
     private static Component zrokStatus(Path root) {
         String error = ZitiMc.zrok2Error();
-        if (error != null) return line("zrok", error, ChatFormatting.RED);
+        if (error != null) return line(Component.translatable("text.openziti.status.zrok"), Component.literal(error), ChatFormatting.RED);
         Zrok2Mode z = ZitiMc.zrok2OrNull();
         if (z == null) {
             if (Zrok2Environment.exists(root)) {
-                return line("zrok", "set up", ChatFormatting.GREEN).append(gray("  Loads when you first join or host."));
+                return line("zrok", "zrokSetUp", ChatFormatting.GREEN).append(gray("zrokSetUpHint"));
             }
-            return line("zrok", "not set up", ChatFormatting.YELLOW)
-                .append(gray("  Enter your zrok enable token on Add Server or Open to LAN."));
+            return line("zrok", "zrokNotSetUp", ChatFormatting.YELLOW).append(gray("zrokNotSetUpHint"));
         }
         String hosted = ZitiMc.zrok2HostedShare();
-        MutableComponent c = line("zrok", "ready", ChatFormatting.GREEN);
+        MutableComponent c = line("zrok", "zrokReady", ChatFormatting.GREEN);
         if (hosted != null) {
-            c.append(gray("  Hosting Share Name ")).append(Component.literal(Zrok2Tokens.name(hosted)).withStyle(ChatFormatting.YELLOW));
+            c.append(gray("zrokHosting")).append(Component.literal(Zrok2Tokens.name(hosted)).withStyle(ChatFormatting.YELLOW));
         }
         return c;
     }
 
     private static Component connectionStatus(String which, ZitiContext ctx) {
-        String label = which + " connection";
-        if (ctx == null) return line(label, "not started", ChatFormatting.GRAY).append(gray("  Starts when you first join or host."));
+        Component label = Component.translatable("text.openziti.status.connection."
+            + which.toLowerCase(java.util.Locale.ROOT));
+        if (ctx == null) return line(label, Component.translatable("text.openziti.status.notStarted"), ChatFormatting.GRAY)
+            .append(gray("notStartedHint"));
         ZitiContext.Status status = ctx.getStatus();
-        if (status instanceof ZitiContext.Status.Active) return line(label, "connected", ChatFormatting.GREEN);
-        if (status instanceof ZitiContext.Status.Loading) return line(label, "connecting...", ChatFormatting.YELLOW);
-        if (status instanceof ZitiContext.Status.NeedsAuth) return line(label, "needs sign-in", ChatFormatting.YELLOW);
-        if (status instanceof ZitiContext.Status.NotAuthorized) return line(label, "not authorized", ChatFormatting.RED);
-        if (status instanceof ZitiContext.Status.Unavailable) return line(label, "network unavailable", ChatFormatting.RED);
-        if (status instanceof ZitiContext.Status.Disabled) return line(label, "disabled", ChatFormatting.RED);
-        return line(label, status.getClass().getSimpleName(), ChatFormatting.GRAY);
+        if (status instanceof ZitiContext.Status.Active) return line(label, state("connected"), ChatFormatting.GREEN);
+        if (status instanceof ZitiContext.Status.Loading) return line(label, state("connecting"), ChatFormatting.YELLOW);
+        if (status instanceof ZitiContext.Status.NeedsAuth) return line(label, state("needsAuth"), ChatFormatting.YELLOW);
+        if (status instanceof ZitiContext.Status.NotAuthorized) return line(label, state("notAuthorized"), ChatFormatting.RED);
+        if (status instanceof ZitiContext.Status.Unavailable) return line(label, state("unavailable"), ChatFormatting.RED);
+        if (status instanceof ZitiContext.Status.Disabled) return line(label, state("disabled"), ChatFormatting.RED);
+        return line(label, Component.literal(status.getClass().getSimpleName()), ChatFormatting.GRAY);
+    }
+
+    private static Component state(String key) {
+        return Component.translatable("text.openziti.status." + key);
     }
 }

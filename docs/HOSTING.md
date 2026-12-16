@@ -126,7 +126,7 @@ has all but `identityPath`. The zrok keys are in [ZROK2.md](ZROK2.md#settings).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `identityPath` | `config/openziti/identity.json` | Identity a dedicated server or `/publish` hosts with, and the one new server entries start from. A `.jwt` here is enrolled on first use and the key then points at the saved `.json`. |
-| `serverEnabled` | `false` | Dedicated server and `/publish`: host over OpenZiti (over zrok with `zrok2Mode`) with no TCP port. **Open to LAN** picks its own network. |
+| `serverEnabled` | `false` | Dedicated server and `/publish`: host over OpenZiti (over zrok with `serverNetwork`: `zrok`) with no TCP port. **Open to LAN** picks its own network. |
 | `serviceName` | `openziti-mc` | Service a dedicated server or `/publish` binds. |
 | `networkDebug` | `false` | Logs the OpenZiti SDK at DEBUG, including every router measured and the one picked. Takes effect when you save; the others need a restart. |
 

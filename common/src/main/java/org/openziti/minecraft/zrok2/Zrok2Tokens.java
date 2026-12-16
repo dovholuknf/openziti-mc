@@ -12,8 +12,13 @@ public final class Zrok2Tokens {
     /** zrok2 allows no underscore in a share token, so the prefix ends in a dash. */
     public static final String PREFIX = "ozmc-";
 
-    /** zrok2's longest private share token (util.IsValidShareToken in the zrok repo: ^[a-z0-9-]{3,32}$). */
+    /** zrok2's share token rule (util.IsValidShareToken in the zrok repo: ^[a-z0-9-]{3,32}$). */
+    public static final int MIN_TOKEN = 3;
     public static final int MAX_TOKEN = 32;
+    private static final Pattern VALID_TOKEN = Pattern.compile("^[a-z0-9-]{" + MIN_TOKEN + "," + MAX_TOKEN + "}$");
+
+    /** The rule as a sentence, for a message about a bad share token. */
+    public static final String TOKEN_RULE = MIN_TOKEN + " to " + MAX_TOKEN + " lowercase letters, digits and dashes";
 
     /** Longest name that still fits after the prefix. */
     public static final int MAX_NAME = MAX_TOKEN - PREFIX.length();
@@ -54,6 +59,11 @@ public final class Zrok2Tokens {
      */
     public static String remakeKey(String token, boolean open) {
         return token + "#" + (open ? "open" : "closed");
+    }
+
+    /** True when {@code token} is a whole share token zrok2 accepts, prefix included. */
+    public static boolean isToken(String token) {
+        return token != null && VALID_TOKEN.matcher(token).matches();
     }
 
     /** Null when {@code value} is a usable name, otherwise why not. Blank is fine: hosting makes one up. */

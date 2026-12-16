@@ -5,9 +5,8 @@ import com.goterl.lazysodium.LazySodiumJava;
 import com.goterl.lazysodium.SodiumJava;
 import com.goterl.lazysodium.utils.LibraryLoader;
 import org.openziti.crypto.CryptoLoader;
-import org.openziti.minecraft.identity.PrivateFiles;
+import org.openziti.minecraft.io.PrivateFiles;
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,7 +52,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class CachedSodiumLoader implements CryptoLoader {
 
-    private static final Logger LOG = LoggerFactory.getLogger("ziti-minecraft");
+    private static final Logger LOG = org.openziti.minecraft.ModLog.LOG;
 
     /** Temp folders made when the cache could not be used. */
     private static final String TEMP_PREFIX = "openziti-sodium-";
@@ -65,7 +64,7 @@ public final class CachedSodiumLoader implements CryptoLoader {
     public LazySodium load() {
         try {
             return preload();
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             // No fallback to the SDK's loader: it unpacks through a temp path the mod has not checked.
             LOG.error("libsodium: could not load it from a folder another account cannot change ({}); OpenZiti and"
                 + " zrok are unavailable", t.toString());
