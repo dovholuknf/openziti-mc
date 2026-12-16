@@ -249,6 +249,69 @@ function fill(tpl, vars) {
   });
 }
 
+// ---- star strip -------------------------------------------------------------------------------------------------
+
+// The one list of repos behind the star strip on every page and the "Leave a star" cards on the landing page.
+const starRepos = [
+  { repo: "openziti/ziti", name: "OpenZiti",
+    blurb: "The private network that carries the game traffic. Only the people you allow get in." },
+  { repo: "openziti/zrok", name: "zrok",
+    blurb: "Runs the OpenZiti network for you and hands out the share names friends join with." },
+  { repo: "dovholuknf/openziti-mc", name: "OpenZiti MC",
+    blurb: "This mod: the Network button on Open to LAN and Add Server." },
+];
+
+// One repo's star count from GitHub, or null when the call fails, times out, or answers with anything unexpected.
+// A failure never fails the build. GITHUB_TOKEN, when set, raises the rate limit; it is sent only to api.github.com.
+async function fetchStars(repo) {
+  try {
+    const headers = { Accept: "application/vnd.github+json", "User-Agent": "openziti-mc-site-build" };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const res = await fetch(`https://api.github.com/repos/${repo}`, { headers, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const n = (await res.json())?.stargazers_count;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+const fmtCount = (n) => n.toLocaleString("en-US");
+
+// Fetched once per build, before any page is written.
+const starCounts = new Map(await Promise.all(starRepos.map(async (r) => [r.repo, await fetchStars(r.repo)])));
+
+function starCount(repo) {
+  return starCounts.get(repo) ?? null;
+}
+
+// The strip above the top bar. A pill whose fetch failed has no count span.
+function starbar() {
+  const pills = starRepos.map((r) => {
+    const n = starCount(r.repo);
+    return `<a href="https://github.com/${r.repo}" rel="noopener" data-repo="${r.repo}"><span>${escapeHtml(r.name)}</span>`
+      + (n === null ? "" : `<span class="count">${fmtCount(n)}</span>`) + "</a>";
+  }).join("\n      ");
+  return `<div class="starbar"><div class="wrap"><span>Like it? Star the open source behind it:</span>
+      ${pills}
+    </div></div>`;
+}
+
+// The "Leave a star" cards on the landing page.
+function starCards() {
+  return starRepos.map((r) => {
+    const n = starCount(r.repo);
+    return `
+          <li class="card star-card">
+            <h3>${escapeHtml(r.name)}</h3>
+            <p>${escapeHtml(r.blurb)}</p>
+            <a class="btn btn-star" href="https://github.com/${r.repo}" rel="noopener" data-repo="${r.repo}">
+              <span aria-hidden="true">&#9733;</span> Star on GitHub<span class="star-count">${n === null ? "" : fmtCount(n)}</span></a>
+            <p class="star-repo">${r.repo}</p>
+          </li>`;
+  }).join("");
+}
+
 function pageHtml({ out, title, description, body, bodyClass }) {
   return fill(template, {
     // The 404 page is served at any missing path, so it needs absolute links to find its styles.
@@ -258,6 +321,7 @@ function pageHtml({ out, title, description, body, bodyClass }) {
     canonical: opts.baseUrl ? `<link rel="canonical" href="${opts.baseUrl}${out === "index.html" ? "" : out}">` : "",
     ogImage: opts.baseUrl ? `<meta property="og:image" content="${opts.baseUrl}img/og.jpg">` : "",
     ogUrl: opts.baseUrl ? `<meta property="og:url" content="${opts.baseUrl}${out === "index.html" ? "" : out}">` : "",
+    starbar: starbar(),
     nav: nav(out),
     css,
     body,
@@ -308,6 +372,7 @@ function landing() {
     mcRange: escapeHtml(versionRange(vs)),
     mcCount: String(vs.length),
     games: gameCards,
+    starCards: starCards(),
     version: escapeHtml(modVersion()),
     repoUrl,
   });

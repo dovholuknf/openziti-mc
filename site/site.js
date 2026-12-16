@@ -51,17 +51,30 @@
     }, { passive: true });
   }
 
-  // Star buttons on the landing page show the repo's star count. Without it, or if GitHub's API refuses (60 calls an
-  // hour per visitor), the button still works and shows no count.
-  document.querySelectorAll("[data-stars]").forEach(function (btn) {
-    var out = btn.querySelector(".star-count");
-    if (!out || !window.fetch) return;
-    fetch("https://api.github.com/repos/" + btn.getAttribute("data-stars"))
+  // The star strip and the landing page's star cards carry a built-in count. Refresh each from GitHub's API on load,
+  // and keep the built number (or none) if the call fails (60 calls an hour per visitor). The repo comes from the
+  // element's data-repo attribute.
+  // Each distinct repo is fetched once, and every element that names it is updated.
+  var starLinks = {};
+  document.querySelectorAll("[data-repo]").forEach(function (link) {
+    var repo = link.getAttribute("data-repo");
+    (starLinks[repo] = starLinks[repo] || []).push(link);
+  });
+  Object.keys(starLinks).forEach(function (repo) {
+    if (!window.fetch) return;
+    fetch("https://api.github.com/repos/" + repo)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d || typeof d.stargazers_count !== "number") return;
-        var n = d.stargazers_count;
-        out.textContent = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+        starLinks[repo].forEach(function (link) {
+          var out = link.querySelector(".count, .star-count");
+          if (!out) {
+            out = document.createElement("span");
+            out.className = "count";
+            link.appendChild(out);
+          }
+          out.textContent = d.stargazers_count.toLocaleString("en-US");
+        });
       })
       .catch(function () {});
   });

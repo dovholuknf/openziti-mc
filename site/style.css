@@ -602,3 +602,14 @@ h1, h2, h3, h4 {
   .soon .soon-status::before { animation: none; }
   .soon .soon-games li { transition: none; }
 }
+
+/* Star strip above the top bar on every page. It scrolls away; the sticky top bar stays. */
+.starbar { background: #0a0e0c; border-bottom: 1px solid var(--line); font: .85rem/1.4 var(--mono); color: var(--muted); }
+.starbar .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding-block: 6px; }
+.starbar a { display: inline-flex; align-items: stretch; text-decoration: none; border: 1px solid var(--line);
+  border-radius: var(--r); overflow: hidden; color: var(--text); }
+.starbar a span { padding: 2px 8px; }
+.starbar a span:first-child::before { content: "\2605 "; color: var(--amber); }
+.starbar a .count { background: var(--bg-2); border-left: 1px solid var(--line); color: var(--muted); }
+.starbar a:hover { border-color: var(--amber); }
+.starbar a:hover .count { color: var(--amber); }
