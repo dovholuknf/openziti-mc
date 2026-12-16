@@ -6,6 +6,10 @@ port forwarding. It is written for someone who has never run a Fabric server. It
 If you only want to host a world from your own game now and then, you do not need a server: use **Open to LAN** (on
 26.x, **Host on OpenZiti / zrok...**) as in [ZROK2.md](ZROK2.md#host-a-world) or [HOSTING.md](HOSTING.md).
 
+[![Video: hosting a server over zrok](img/videos/video-server.jpg)](https://youtu.be/vYlTKOqJ4MA)
+
+Host a Minecraft server over zrok, no open ports (OpenZiti MC)
+
 ## Example: a 26.4 server over zrok on Linux
 
 You need Java 25 installed. Then change the three values at the top of the block, copy the whole block, and paste it

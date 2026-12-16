@@ -101,6 +101,19 @@ Every feature on one page, each with a link to how it works: [USAGE.md](docs/USA
 
 Something not working? See [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). Questions: [FAQ.md](docs/FAQ.md).
 
+## Videos
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="https://youtu.be/vYlTKOqJ4MA"><img src="docs/img/videos/video-server.jpg"
+  alt="Video: hosting a server over zrok"></a><br>Host a Minecraft server over zrok, no open ports (OpenZiti MC)</td>
+<td align="center" width="33%"><a href="https://youtu.be/L9mlgkCLNAo"><img src="docs/img/videos/video-zrok.jpg"
+  alt="Video: joining a world over zrok"></a><br>Join a friend's Minecraft world over zrok, no open ports (OpenZiti MC)</td>
+<td align="center" width="33%"><a href="https://youtu.be/G3fw_0wscF8"><img src="docs/img/videos/video-openziti.jpg"
+  alt="Video: joining a server over OpenZiti"></a><br>Join a Minecraft server protected by OpenZiti (OpenZiti MC)</td>
+</tr>
+</table>
+
 ## Supported Minecraft versions
 
 The mod supports Fabric only. From 0.5.0, each release has one jar per band of Minecraft versions, named

@@ -366,6 +366,13 @@ h1, h2, h3, h4 {
   background: #0b100d; border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px;
 }
 
+/* ---- videos --------------------------------------------------------------------------------------------------- */
+
+.video-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.video-card a { display: block; line-height: 0; }
+.video-card img { width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); }
+.video-card p { margin: 0; }
+
 /* ---- stars ---------------------------------------------------------------------------------------------------- */
 
 .star-card { display: flex; flex-direction: column; gap: 10px; }
@@ -465,6 +472,7 @@ h1, h2, h3, h4 {
 .prose .mode .ticks { padding-left: 0; margin-bottom: 0; }
 .prose hr { border: 0; height: 2px; background: var(--line); margin: 2.5em 0; }
 .prose img { border-radius: var(--r); border: 1px solid var(--line); }
+.prose img[src^="img/videos/"] { max-width: 480px; }
 
 .anchor {
   position: absolute; left: -1.1em; width: 1em; color: var(--line); text-decoration: none; opacity: 0;
