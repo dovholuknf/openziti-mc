@@ -8,22 +8,31 @@ If you only want to host a world from your own game now and then, you do not nee
 
 ## Example: a 26.4 server over zrok on Linux
 
-Copy this block top to bottom. Replace the three values in angle brackets.
+You need Java 25 installed. Then change the three values at the top of the block, copy the whole block, and paste it
+into a terminal. It sets up the server and starts it.
+
+- `ZROK_TOKEN`: your zrok account token, from your account page at [myzrok.io](https://myzrok.io/).
+- `SHARE_NAME`: the name players type to join, such as `myserver`.
+- `PLAYER`: your Minecraft player name, so the server lets you in.
 
 > **Versions as of December 2026.** The block pins Fabric, Fabric API, Cloth Config, and OpenZiti MC versions that
-> were current then. Before you copy it, check each one for a newer release for your Minecraft version, and change the
-> file names and URLs to match.
+> were current then. **<span class="grad">Before you copy it, check each one for a newer release for your Minecraft
+> version</span>**, and change the file names and URLs to match.
 
 ```sh
-# 1. Make the server folder.
-mkdir mc-server && cd mc-server
+# 0. Change these three values, then copy this whole block and paste it into a terminal.
+ZROK_TOKEN='<your zrok account token>'
+SHARE_NAME='myserver'
+PLAYER='<your Minecraft name>'
 
-# 2. Download the Fabric server, accept the EULA (the first run stops at it), and save a start script.
+# 1. Make the server folder.
+mkdir -p mc-server && cd mc-server
+
+# 2. Download the Fabric server and accept the EULA (the first run stops at it).
 JAR=fabric-server-mc.26.4-loader.0.20.1-launcher.1.1.2.jar
 curl -L -o $JAR https://meta.fabricmc.net/v2/versions/loader/26.4/0.20.1/1.1.2/server/jar
 java -Xmx2G -jar $JAR nogui
 sed -i 's/eula=false/eula=true/' eula.txt
-echo "java -Xmx2G -jar $JAR nogui" > start.sh && chmod +x start.sh
 
 # 3. Download Fabric API, Cloth Config, and OpenZiti MC into mods/.
 mkdir -p mods
@@ -31,25 +40,25 @@ curl -L -o mods/fabric-api-0.169.4+26.4.1.jar "https://cdn.modrinth.com/data/P7d
 curl -L -o mods/cloth-config-fabric-26.4.173.jar https://cdn.modrinth.com/data/9s6osm5g/versions/FFM7lJli/cloth-config-fabric-26.4.173.jar
 curl -L -o mods/openziti-mc-0.5.0.mc26.4.jar https://github.com/dovholuknf/openziti-mc/releases/download/v0.5.0/openziti-mc-0.5.0.mc26.4.jar
 
-# 4. Start once so the mod writes config/openziti.json. Type stop after Done.
-./start.sh
+# 4. Write the OpenZiti MC settings.
+mkdir -p config
+cat > config/openziti.json <<EOF
+{
+  "serverEnabled": true,
+  "serverNetwork": "zrok",
+  "zrok2AccountToken": "$ZROK_TOKEN",
+  "zrok2ShareName": "$SHARE_NAME",
+  "zrok2ShareOpen": true
+}
+EOF
 
-# 5. Edit config/openziti.json and set these five values:
-#    "serverEnabled": true, "serverNetwork": "zrok", "zrok2AccountToken": "<your zrok account token>",
-#    "zrok2ShareName": "<share-name>", "zrok2ShareOpen": true
-vi config/openziti.json
-
-# 6. Start again. Wait for: Ziti listener bound on service 'ozmc-<share-name>'
-./start.sh
-
-# 7. In the server console, allow your player in (vanilla 26.3 and newer turn the whitelist on).
-whitelist add <your-player-name>
-
-# 8. Players: Multiplayer, Add Server, Network zrok, Share Name <share-name>.
+# 5. Start the server and add your player to the whitelist. Wait for: Ziti listener bound on service 'ozmc-<SHARE_NAME>'
+#    Players then use Multiplayer, Add Server, Network zrok, and type your SHARE_NAME as the Share Name.
+#    To shut the server down, type stop and press Enter, then press Enter once more to get your prompt back.
+(echo "whitelist add $PLAYER"; cat) | java -Xmx2G -jar $JAR nogui
 ```
 
-Java 25 must be installed first. For other Minecraft versions, take the jars from the table in step 1. `start.sh` only
-saves retyping, and the numbered steps below explain each part.
+For other Minecraft versions, take the jars from the table in step 1. The numbered steps below explain each part.
 
 **Steps:**
 
