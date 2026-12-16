@@ -14,24 +14,24 @@ shares and accesses through a small API. `zrok2` is its current version; the mod
 command line program, and the API all use that name. When you pick **Network: zrok**, the mod calls the `zrok2` API
 itself, so you do not install the `zrok2` program.
 
-## Who is it for?
+## Who is OpenZiti MC for?
 
 It is for groups of friends who want to play together without renting a server or opening their router.
 Every player needs the mod, and with zrok every player needs a zrok account, so it does not suit a public
 community server that anyone should be able to join with a plain Minecraft client.
 
-## zrok or OpenZiti?
+## Should I use zrok or OpenZiti?
 
 Use zrok unless you already run an OpenZiti network. zrok needs a zrok account and your zrok enable token, pasted once in
 the game. OpenZiti gives you full control of the network and its policies, and needs someone to run it. You pick on
 **Open to LAN** (on 26.x, **Host on OpenZiti / zrok...**) and **Add Server**, per world and per server entry, so you
 can use both.
 
-## Do I need to open a port, or know my IP address?
+## Can I play Minecraft with friends without port forwarding or a public IP?
 
 No. The host's computer only makes outgoing connections to the network. Friends connect by name.
 
-## Does everyone need the mod?
+## Does everyone need the mod to join?
 
 Yes. The host and every player need OpenZiti MC, on the same Minecraft version.
 
@@ -39,8 +39,8 @@ Yes. The host and every player need OpenZiti MC, on the same Minecraft version.
 
 Yes. A server entry on **Network: Internet / LAN** works as before, whatever its address. Only entries you set to
 OpenZiti or zrok go through the mod. **Direct Connection** and servers added before 0.5.0 have no saved network, so the
-mod guesses: `ozmc-<name>` is zrok, a single word with no dot or port is OpenZiti, and anything else is a normal
-server ([INSTALL.md](INSTALL.md#step-4-join)).
+mod judges the address: `ozmc-<name>` is zrok, a single word with no dot or port is refused until you edit the server
+and pick a Network, and anything else is a normal server ([INSTALL.md](INSTALL.md#step-4-join)).
 
 ## Does a friend need a zrok account to join my zrok world?
 
@@ -54,7 +54,7 @@ that access until their game exits (the mod deletes it then) or the share is del
 hosting, delete the share, and host again with the same name: the mod makes it again and only your list gets in. The
 steps are in [ZROK2.md](ZROK2.md#who-can-join-and-taking-someone-off).
 
-## Who can reach my world?
+## Who can reach my world, and can strangers find it?
 
 Only identities allowed to join can reach it, and only through the share token or service name:
 
@@ -65,7 +65,7 @@ Only identities allowed to join can reach it, and only through the share token o
 Minecraft still checks each player's Microsoft account as usual, also on a single player world opened to friends, so
 offline or cracked accounts cannot join. A whitelist on your server still applies.
 
-## Is the traffic encrypted?
+## Is Minecraft traffic over OpenZiti encrypted?
 
 Yes, end to end, on both networks. On OpenZiti the service requires encryption by default (`ziti edge create
 service` sets `encryptionRequired: true`). On zrok, zrok creates the service for a private share with encryption
@@ -78,7 +78,7 @@ It is secret: anyone with it can use your zrok account. You paste it into the ga
 it in `config/openziti.json` and removes it from there once the environment exists. Don't share
 `environment.json`.
 
-## Is there a dedicated server?
+## Can I run a dedicated server with OpenZiti MC?
 
 Any Fabric server with the mod can host, on either network; see [HOSTING.md](HOSTING.md#a-dedicated-server) and
 [ZROK2.md](ZROK2.md#a-dedicated-server), or the step-by-step slides for
@@ -106,7 +106,7 @@ or data limit) or 404 (access limit or data limit) with an empty body, and 503 w
 limiting. The mod asks zrok a second question to tell a limit from a wrong enable token or a missing share, then
 shows the message above. The mod makes one share (the name in `zrok2ShareName`) and one access per share you join. If you change the name, the old share stays in your account until you delete it.
 
-## What does the mod remove after a crash?
+## What does the mod clean up after a crash?
 
 A crash or a killed game can leave accesses, and rarely a share, in your zrok account. On the next start the mod
 lists what zrok has for your environment (`GET /overview`) and removes what an earlier run of this game made:
@@ -146,11 +146,11 @@ currently scaffolded but commented out in `settings.gradle`.
 Apache-2.0. See [LICENSE](LICENSE).
 
 
-## Does it work with NeoForge, Forge, or Bedrock?
+## Does OpenZiti MC work with NeoForge, Forge, or Bedrock?
 
 No. The mod supports Fabric on Java Edition only.
 
-## Which router does my game use?
+## Which OpenZiti router does my game use?
 
 The one with the lowest latency among those that answer within a short window (about a second when joining, three
 when hosting). The mod measures each edge router it may use and logs its pick. If you run an
@@ -158,7 +158,7 @@ OpenZiti edge router at home, games on your home network use it by themselves. P
 latency; **Reconnect** on the pause menu joins again over a fresh connection, which picks again
 ([TROUBLESHOOTING.md](TROUBLESHOOTING.md#see-the-connection)).
 
-## What about other games?
+## Can I use it for games other than Minecraft?
 
 The same approach is coming soon for other games: see [GAMES.md](GAMES.md).
 

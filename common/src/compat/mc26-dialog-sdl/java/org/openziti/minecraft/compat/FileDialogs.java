@@ -42,7 +42,7 @@ public final class FileDialogs {
         try {
             init();
             SDLDialog.SDL_ShowOpenFileDialog(callback, id, 0L, filters, start, false);
-        } catch (Throwable th) {
+        } catch (Exception | LinkageError th) {
             ZitiMc.LOG.warn("File dialog failed", th);
             Request r = REQUESTS.remove(id);
             if (r != null) r.closed().run();
@@ -67,7 +67,7 @@ public final class FileDialogs {
                 long first = MemoryUtil.memGetAddress(filelist);
                 if (first != 0) file = MemoryUtil.memUTF8(first);
             }
-        } catch (Throwable th) {
+        } catch (Exception | LinkageError th) {
             ZitiMc.LOG.warn("File dialog failed", th);
         } finally {
             r.closed().run();

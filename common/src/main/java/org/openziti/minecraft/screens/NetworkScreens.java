@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.openziti.minecraft.ZitiMc;
+import org.openziti.minecraft.zrok2.Zrok2Client;
 import org.openziti.minecraft.compat.Toasts;
 import org.openziti.minecraft.zrok2.Zrok2Tokens;
 
@@ -18,6 +19,9 @@ import java.util.Locale;
 public final class NetworkScreens {
 
     private NetworkScreens() {}
+
+    /** A toast: its title and one short line under it. */
+    public record Toast(Component title, Component body) {}
 
     /** Emails typed as {@code a@x.com, b@y.com}; commas, semicolons, or spaces separate them. */
     public static List<String> emails(String typed) {
@@ -37,17 +41,17 @@ public final class NetworkScreens {
         ZitiMc.setPendingAccountToken(token);
         Minecraft mc = Minecraft.getInstance();
         Thread t = new Thread(() -> {
-            Component[] toast;
+            Toast toast;
             try {
                 ZitiMc.zrokContext();
                 toast = readyToast();
-            } catch (Throwable th) {
+            } catch (Exception th) {
                 String why = ZitiMc.zrok2Error() != null ? ZitiMc.zrok2Error() : th.getMessage();
                 ZitiMc.LOG.warn("zrok setup failed: {}", why == null ? th.toString() : why);
-                toast = failedToast(why == null ? th.toString() : why);
+                toast = failedToast(th, why == null ? th.toString() : why);
             }
-            Component[] shown = toast;
-            mc.execute(() -> Toasts.show(mc, shown[0], shown[1]));
+            Toast shown = toast;
+            mc.execute(() -> Toasts.show(mc, shown.title(), shown.body()));
         }, "zrok2-enable");
         t.setDaemon(true);
         t.start();
@@ -59,29 +63,40 @@ public final class NetworkScreens {
     }
 
     /** Title and body of the toast after a typed token enabled zrok. A toast has room for one short line. */
-    public static Component[] readyToast() {
-        return new Component[] {
+    public static Toast readyToast() {
+        return new Toast(
             Component.literal("zrok is ready"),
-            Component.literal("You can join and host zrok worlds."),
-        };
+            Component.literal("You can join and host zrok worlds."));
     }
 
-    /** Title and body of the toast when enabling zrok failed; the whole reason goes to the log. */
-    public static Component[] failedToast(String why) {
+    /** Title and body of the toast when enabling zrok failed with no cause to read; the whole reason goes to the log. */
+    public static Toast failedToast(String why) {
+        return failedToast(null, why);
+    }
+
+    /**
+     * As {@link #failedToast(String)}. A zrok answer of 401 or 403 anywhere in {@code cause} is a refused token,
+     * whatever the message says.
+     */
+    public static Toast failedToast(Throwable cause, String why) {
         String w = why == null ? "" : why;
-        String lower = w.toLowerCase(Locale.ROOT);
         String body;
-        if (lower.contains("401") || lower.contains("403") || lower.contains("unauthorized")
-                || lower.contains("forbidden") || lower.contains("refused")) {
+        if (tokenRefused(cause)) {
             body = "Check the enable token.";
         } else {
             Minecraft mc = Minecraft.getInstance();
             body = mc == null || mc.font == null ? w : Ui.fit(mc.font, w, 150);
         }
-        return new Component[] {
-            Component.literal("zrok setup failed"),
-            Component.literal(body.isEmpty() ? "See the game log." : body),
-        };
+        return new Toast(Component.literal("zrok setup failed"),
+            Component.literal(body.isEmpty() ? "See the game log." : body));
+    }
+
+    private static boolean tokenRefused(Throwable cause) {
+        for (Throwable t = cause; t != null; t = t.getCause()) {
+            if (t instanceof Zrok2Client.Zrok2Exception z && (z.status() == 401 || z.status() == 403)) return true;
+            if (t.getCause() == t) break;
+        }
+        return false;
     }
 
     /**

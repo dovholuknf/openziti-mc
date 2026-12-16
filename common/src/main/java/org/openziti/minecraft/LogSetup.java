@@ -24,14 +24,14 @@ final class LogSetup {
     static void setSdkDebug(boolean on) {
         try {
             Configurator.setLevel("org.openziti", on ? Level.DEBUG : Level.INFO);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             ZitiMc.LOG.warn("Could not change the Ziti SDK log level: {}", t.toString());
         }
     }
 
     static void attachFileAppender() {
         try {
-            var logFile = Paths.get("logs", "openziti-mc.log");
+            var logFile = org.openziti.minecraft.ModPaths.gameDir().resolve("logs").resolve("openziti-mc.log");
             Files.createDirectories(logFile.getParent());
 
             var ctx = (LoggerContext) LogManager.getContext(false);
@@ -66,8 +66,9 @@ final class LogSetup {
                 lc.addAppender(appender, null, null);
                 config.addLogger(loggerName, lc);
             }
+            org.openziti.minecraft.net.CloseNoiseFilter.install(config);
             ctx.updateLoggers();
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             // Never crash the mod just because we couldn't open a log file.
             ZitiMc.LOG.error("Failed to attach openziti-mc.log file appender", t);
         }

@@ -1,5 +1,6 @@
 package org.openziti.minecraft.voice.svc;
 
+import org.openziti.minecraft.ModLog;
 import de.maxhenkel.voicechat.api.ClientVoicechatSocket;
 import de.maxhenkel.voicechat.api.VoicechatSocket;
 import net.fabricmc.api.EnvType;
@@ -23,7 +24,7 @@ public final class VoiceSocketGate {
         ClientVoicechatSocket socket = VoiceClientHook.socketForCurrentServer();
         if (socket == null) return chosen;
         if (chosen != null && !isDefault(chosen)) {
-            ZitiMc.LOG.warn("Replacing the voice socket another Simple Voice Chat plugin set ({}): this game is "
+            ModLog.LOG.warn("Replacing the voice socket another Simple Voice Chat plugin set ({}): this game is "
                 + "connected over OpenZiti/zrok, and voice must not leave it", chosen.getClass().getName());
         }
         return socket;
@@ -47,7 +48,7 @@ public final class VoiceSocketGate {
         if (!overlayPossible()) return chosen;
         if (chosen instanceof ZitiVoiceServerSocket) return chosen;
         if (chosen != null && !isDefault(chosen)) {
-            ZitiMc.LOG.warn("Replacing the voice socket another Simple Voice Chat plugin set ({}): this server hosts "
+            ModLog.LOG.warn("Replacing the voice socket another Simple Voice Chat plugin set ({}): this server hosts "
                 + "over OpenZiti/zrok, and voice must be no wider open than the game", chosen.getClass().getName());
         }
         return new ZitiVoiceServerSocket(dedicated);

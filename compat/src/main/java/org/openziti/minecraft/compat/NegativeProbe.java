@@ -69,6 +69,8 @@ final class NegativeProbe {
 
     private static final String ACCOUNT_TOKEN = "NEGSECRET-account-token-8f3a1c";
     private static final long BOUND_MS = 60_000;
+    /** The mod's 15 s warm-up, and room for the load around it. */
+    private static final long WARMUP_BOUND_MS = 25_000;
 
     private static Path work;
     private static final List<String> secrets = new ArrayList<>();
@@ -94,7 +96,7 @@ final class NegativeProbe {
             section("config", NegativeProbe::configScenarios);
             section("two-instances", () -> twoInstances(m));
             section("secrets", () -> secretsInLogs(m));
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-harness", false, CompatChecks.rootCause(t));
         } finally {
             pool.shutdownNow();
@@ -109,7 +111,7 @@ final class NegativeProbe {
     private static void section(String name, Body body) {
         try {
             body.run();
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-harness-" + name, false, CompatChecks.rootCause(t));
         }
     }
@@ -130,12 +132,12 @@ final class NegativeProbe {
             Material m = Material.make();
             Path id = work.resolve("bindfail-identity.json");
             Files.writeString(id, m.identityJson("https://127.0.0.1:1"), StandardCharsets.UTF_8);
-            Object cfg = cls("ZitiMc").getMethod("config").invoke(null);
-            cfg.getClass().getField("serverEnabled").set(cfg, true);
-            cfg.getClass().getField("zrok2Mode").set(cfg, false);
-            cfg.getClass().getField("serviceName").set(cfg, "neg-bindfail");
-            cfg.getClass().getField("identityPath").set(cfg, id.toString());
-        } catch (Throwable t) {
+            Object cfg = ModApi.config();
+            ModApi.set(cfg, "serverEnabled", true);
+            ModApi.set(cfg, "serverNetwork", "openziti");
+            ModApi.set(cfg, "serviceName", "neg-bindfail");
+            ModApi.set(cfg, "identityPath", id.toString());
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-bindfail-setup", false, CompatChecks.rootCause(t));
             CompatChecks.writeResults();
             CompatChecks.haltSoon(1);
@@ -208,7 +210,7 @@ final class NegativeProbe {
             CompatChecks.record("neg-bindfail-never-open", firstOpen < 0, "8.1 plain TCP on port " + port
                 + (firstOpen < 0 ? " was never open" : " was open from " + firstOpen / 1000.0 + "s to " + lastOpen / 1000.0
                     + "s after SERVER_STARTING while the overlay bind was pending"));
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-bindfail-watch", false, CompatChecks.rootCause(t));
         } finally {
             CompatChecks.writeResults();
@@ -227,7 +229,7 @@ final class NegativeProbe {
     }
 
     private static Class<?> cls(String name) throws ClassNotFoundException {
-        return Class.forName("org.openziti.minecraft." + name);
+        return ModApi.cls(name);
     }
 
     /** The exception behind a reflective call. */
@@ -366,7 +368,7 @@ final class NegativeProbe {
 
     private static Outcome openContext(String identityPath) {
         return attempt(() -> {
-            Object ctx = cls("ZitiMc").getMethod("openZitiContext", String.class).invoke(null, identityPath);
+            Object ctx = ModApi.call(ModApi.ZITI_MC, "openZitiContext", identityPath);
             return ctx;
         });
     }
@@ -405,30 +407,44 @@ final class NegativeProbe {
         bom[1] = (byte) 0xfe;
         System.arraycopy(body, 0, bom, 2, body.length);
         write(u16, bom);
+        // The mod reads UTF-8, -16 and -32 (IdentityText.decode), so the file must be accepted. The controller is
+        // dead, so what follows acceptance is the warm-up refusal; "not an enrolled identity" is the failure.
         Outcome u = openContext(u16.toString());
         if (u.timedOut) {
             CompatChecks.record("neg-identity-utf16", false, "1.4 hung");
-        } else if (u.error != null && !(u.error instanceof Error) && readable(u.error)) {
-            CompatChecks.record("neg-identity-utf16", true, "1.4 refused with a message: " + abbreviate(chain(u.error)));
         } else if (u.error == null) {
             CompatChecks.record("neg-identity-utf16", true, "1.4 loaded");
+        } else if (chain(u.error).contains("enrolled OpenZiti identity")) {
+            CompatChecks.record("neg-identity-utf16", false,
+                "1.4 refused a UTF-16 identity the mod is meant to read: " + abbreviate(chain(u.error)));
+        } else if (!(u.error instanceof Error) && readable(u.error) && chain(u.error).contains("OpenZiti controller")) {
+            CompatChecks.record("neg-identity-utf16", true,
+                "1.4 read the file; stopped at the dead controller: " + abbreviate(chain(u.error)));
         } else {
-            CompatChecks.record("neg-identity-utf16", false, "1.4 failed unreadably: " + chain(u.error));
+            CompatChecks.record("neg-identity-utf16", false, "1.4 failed for another reason: " + chain(u.error));
         }
 
-        // 2.1: a well-formed identity whose controller is not there. The wait is bounded, and the error or the
-        // warning-and-return both leave the game running.
+        // 2.1: a well-formed identity whose controller is not there. A context that is not Active within the 15 s
+        // warm-up is refused with a message naming the controller, in about that time, and is not cached (0.5.1 F1).
         Outcome down = openContext(real.toString());
         if (down.timedOut) {
             CompatChecks.record("neg-controller-down", false, "2.1 hung " + BOUND_MS / 1000 + "s on a dead controller");
         } else if (down.error instanceof Error) {
             CompatChecks.record("neg-controller-down", false, "2.1 threw an Error: " + chain(down.error));
-        } else if (down.error != null && !readable(down.error)) {
-            CompatChecks.record("neg-controller-down", false, "2.1 failed unreadably: " + chain(down.error));
+        } else if (down.error == null) {
+            CompatChecks.record("neg-controller-down", false,
+                "2.1 returned a context although the controller is down (it must be refused, not cached)");
+        } else if (!readable(down.error) || !chain(down.error).contains("OpenZiti controller")) {
+            CompatChecks.record("neg-controller-down", false,
+                "2.1 refused without naming the controller: " + chain(down.error));
+        } else if (down.ms > WARMUP_BOUND_MS) {
+            CompatChecks.record("neg-controller-down", false, "2.1 refused after " + down.ms + "ms; the warm-up is 15s");
         } else {
-            CompatChecks.record("neg-controller-down", down.ms < 45_000,
-                "2.1 " + (down.error == null ? "returned a context that is not active" : "refused: " + abbreviate(chain(down.error)))
-                    + " after " + down.ms + "ms");
+            Outcome cached = attempt(() -> ModApi.call(ModApi.ZITI_MC, "openZitiContextOrNull", real.toString()));
+            CompatChecks.record("neg-controller-down", cached.error == null && cached.value == null,
+                cached.error == null && cached.value == null
+                    ? "2.1 refused: " + abbreviate(chain(down.error)) + " after " + down.ms + "ms, nothing cached"
+                    : "2.1 refused, but the context was cached or unreadable: " + cached.value + " " + cached.error);
         }
     }
 
@@ -463,7 +479,7 @@ final class NegativeProbe {
 
         for (Path p : List.of(truncated, garbage, unreachable)) {
             String name = p.getFileName().toString().replace(".jwt", "");
-            Outcome o = attempt(() -> cls("identity.IdentityFiles").getMethod("enroll", Path.class).invoke(null, p));
+            Outcome o = attempt(() -> ModApi.call("identity.IdentityFiles", "enroll", p));
             expectFailure("neg-enroll-" + name, "1.6", o, "Could not enroll");
         }
         List<String> after = savedIdentities();
@@ -666,9 +682,9 @@ final class NegativeProbe {
                 CompatChecks.record("neg-zrok-unaccess-404", false, "3.5 could not set up: " + chain(first.error));
             } else {
                 Object mode = first.value;
-                Outcome access = attempt(() -> mode.getClass().getMethod("ensureAccess", String.class).invoke(mode, "neg-share"));
+                Outcome access = attempt(() -> ModApi.callOn(mode, "ensureAccess", "neg-share"));
                 Outcome release = attempt(() -> {
-                    mode.getClass().getMethod("releaseAll").invoke(mode);
+                    ModApi.callOn(mode, "releaseAll");
                     return Boolean.TRUE;
                 });
                 boolean ok = access.error == null && release.error == null && !release.timedOut
@@ -713,12 +729,7 @@ final class NegativeProbe {
             boolean recording = true;
             if (o.error == null && o.value != null) {
                 try {
-                    java.lang.reflect.Field f = o.value.getClass().getDeclaredField("ledger");
-                    f.setAccessible(true);
-                    Object ledger = f.get(o.value);
-                    java.lang.reflect.Method rec = ledger.getClass().getDeclaredMethod("recording");
-                    rec.setAccessible(true);
-                    recording = (Boolean) rec.invoke(ledger);
+                    recording = (Boolean) ModApi.callOn(o.value, "ledgerRecording");
                 } catch (ReflectiveOperationException e) {
                     CompatChecks.record("neg-two-instances-recording", false, "7.3 cannot read ledger state: " + e);
                 }
@@ -729,7 +740,7 @@ final class NegativeProbe {
             if (o.error == null && o.value != null) {
                 Object mode = o.value;
                 Outcome rel = attempt(() -> {
-                    mode.getClass().getMethod("releaseAll").invoke(mode);
+                    ModApi.callOn(mode, "releaseAll");
                     return Boolean.TRUE;
                 });
                 CompatChecks.record("neg-two-instances-release", rel.error == null && !rel.timedOut,
@@ -749,19 +760,19 @@ final class NegativeProbe {
     private static void accountTokenCleared(Material m) throws Exception {
         try (FakeZrok api = new FakeZrok(m)) {
             api.reply("POST /enable", 200, "{\"identity\":\"neg-env-3\",\"cfg\":" + quote(m.identityJson("https://127.0.0.1:1")) + "}");
-            Object cfg = cls("ZitiMc").getMethod("config").invoke(null);
+            Object cfg = ModApi.config();
             Path root = work.resolve("zrok-token/.zrok2");
-            cfg.getClass().getField("zrok2Root").set(cfg, root.toString());
-            cfg.getClass().getField("zrok2AccountToken").set(cfg, ACCOUNT_TOKEN);
-            cfg.getClass().getField("zrok2ApiEndpoint").set(cfg, api.url());
-            cls("ZitiMc").getMethod("saveConfig").invoke(null);
-            Outcome o = attempt(() -> cls("ZitiMc").getMethod("zrok2").invoke(null));
+            ModApi.set(cfg, "zrok2Root", root.toString());
+            ModApi.set(cfg, "zrok2AccountToken", ACCOUNT_TOKEN);
+            ModApi.set(cfg, "zrok2ApiEndpoint", api.url());
+            ModApi.call("ZitiMc", "saveConfig");
+            Outcome o = attempt(() -> ModApi.call("ZitiMc", "zrok2"));
             if (o.error != null) {
                 CompatChecks.record("neg-account-token-cleared", false, "5.2 enable through ZitiMc.zrok2() failed: "
                     + chain(o.error));
                 return;
             }
-            String field = (String) cfg.getClass().getField("zrok2AccountToken").get(cfg);
+            String field = (String) ModApi.get(cfg, "zrok2AccountToken");
             Path file = FabricLoader.getInstance().getConfigDir().resolve("openziti.json");
             String disk = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
             boolean ok = field.isBlank() && !disk.contains(ACCOUNT_TOKEN);
@@ -779,9 +790,9 @@ final class NegativeProbe {
                 CompatChecks.skip("neg-environment-owner-only", "6.3 not a POSIX file system");
             }
             // Put the config back for what follows.
-            cfg.getClass().getField("zrok2Root").set(cfg, "");
-            cfg.getClass().getField("zrok2ApiEndpoint").set(cfg, "");
-            cls("ZitiMc").getMethod("saveConfig").invoke(null);
+            ModApi.set(cfg, "zrok2Root", "");
+            ModApi.set(cfg, "zrok2ApiEndpoint", "");
+            ModApi.call("ZitiMc", "saveConfig");
         }
     }
 
@@ -805,16 +816,16 @@ final class NegativeProbe {
         for (String[] v : variants) {
             Files.writeString(file, v[1], StandardCharsets.UTF_8);
             Outcome o = attempt(() -> holder.getClass().getMethod("load").invoke(holder));
-            Object cfg = cls("ZitiMc").getMethod("config").invoke(null);
+            Object cfg = ModApi.config();
             String name = "neg-config-" + v[0];
             if (o.error != null) {
                 CompatChecks.record(name, false, "7.1 loading a " + v[0] + " openziti.json throws: " + chain(o.error));
             } else if (cfg == null) {
                 CompatChecks.record(name, false, "7.1 loading a " + v[0] + " openziti.json leaves no config object");
             } else {
-                boolean serverOn = (boolean) cfg.getClass().getField("serverEnabled").get(cfg);
-                String service = (String) cfg.getClass().getField("serviceName").get(cfg);
-                String identity = (String) cfg.getClass().getField("identityPath").get(cfg);
+                boolean serverOn = (boolean) ModApi.get(cfg, "serverEnabled");
+                String service = (String) ModApi.get(cfg, "serviceName");
+                String identity = (String) ModApi.get(cfg, "identityPath");
                 boolean keepsKnown = !v[0].equals("unknown-keys") || "kept-name".equals(service);
                 boolean ok = !serverOn && identity != null && service != null && keepsKnown;
                 CompatChecks.record(name, ok, "7.1 " + v[0] + ": loaded, serverEnabled=" + serverOn + ", serviceName="

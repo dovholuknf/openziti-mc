@@ -4,10 +4,6 @@ Work planned but not built, or built but not released yet. Nothing here works in
 
 ## In progress
 
-- **Clearer zrok messages.** A join that zrok refuses (the host's list does not include you) should say so in plain
-  words instead of failing like any other connection. The **Share Name** on **Open to LAN** should start out filled
-  with 8 random characters. The hosting chat line should say who can join. On zrok.io, a **Get a zrok account**
-  button should open https://myzrok.io/. Docs to follow once it lands.
 - **One 26.x jar (0.5.1).** 0.5.0 ships four 26.x jars (26.1 to 26.1.2, 26.2, 26.3, 26.4) because the screen code,
   dialogs and render calls differ by minor (`mc26-ui-*`, `mc26-dialog-*`, `mc26-render-*`, `mc26-f3-*`). Cut them to
   one jar that picks those at run time (reflection or a switch on the running version), then make it one band and

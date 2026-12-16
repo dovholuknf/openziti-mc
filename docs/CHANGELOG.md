@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.5.1
+
+How-to for every feature: [USAGE.md](USAGE.md).
+
+**Changed**
+
+- The `mc1.20.5-1.21.11` and Minecraft 26.x jars move to OpenZiti Java SDK 0.36.1. The `mc1.20-1.20.4` jar uses a
+  0.28.1 build of the SDK that carries the same Netty channel fix, so the mod no longer ships its own Netty channel
+  mixins.
+- Hosting on zrok or OpenZiti does not probe for a free port or send the LAN advert, so the game no longer asks the
+  firewall to open a port that is not used.
+- The mod's internals are split into smaller parts (host start, dial preparation, context leases, identity files, the
+  upgrade plan). This changes no behavior you can see.
+- A dedicated server's network comes from `serverNetwork`; a blank one hosts on OpenZiti, or on zrok when the legacy
+  `zrok2Mode` is `true`. The mod never changes `zrok2Mode`.
+
+**Fixed**
+
+- Closing a connection no longer fills the log with exceptions, and a dial cancelled after "no terminators" logs at
+  DEBUG.
+- A context that never becomes active is refused and destroyed instead of being cached.
+- A refused share on a dedicated server no longer crashes it.
+- On 26.x, Host World prepares the share off the render thread.
+- A saved server with no network and a one-word address fails the join and says to pick a Network.
+- Pinging a server with no network is skipped, and the default share name is shorter.
+
+**Docs**
+
+- [SERVER-GUIDE.md](SERVER-GUIDE.md) has a one-paste example, notes that servers on 26.3 and later default to
+  `white-list=true`, and says what the mod does with the `zrok2Mode` key.
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) has a row for OpenZiti servers that vanish when the Modrinth app syncs
+  Multiplayer servers.
+- The project site and its pages workflow are updated.
+
 ## 0.5.0
 
 How-to for every feature: [USAGE.md](USAGE.md).
@@ -17,6 +51,9 @@ How-to for every feature: [USAGE.md](USAGE.md).
 - **Choose an identity file** on the screens, or drop it on the window. A `.jwt` is enrolled for you.
 - **F3** shows the network, the entry router and its latency when joining, and the routers your world is reachable
   on when hosting.
+- **Clearer zrok messages.** A join that zrok refuses (the host's list does not include you) says so in plain
+  words. The **Share Name** on **Open to LAN** starts out filled with 8 random characters, the hosting chat line says
+  who can join, and on zrok.io a **Get a zrok account** button opens https://myzrok.io/.
 - **Reconnect** on the pause menu, to join the same server again over a new connection.
 - **Router pick**: the game measures the edge routers that answer within a short window and uses the lowest-latency
   one, instead of the first to answer.

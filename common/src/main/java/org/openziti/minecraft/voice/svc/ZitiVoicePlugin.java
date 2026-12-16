@@ -1,5 +1,6 @@
 package org.openziti.minecraft.voice.svc;
 
+import org.openziti.minecraft.ModLog;
 import de.maxhenkel.voicechat.api.RawUdpPacket;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatSocket;
@@ -46,13 +47,13 @@ public final class ZitiVoicePlugin implements VoicechatPlugin {
                 // guard it could send UDP instead, so it must keep failing to find an address.
                 VoiceAddress.voiceHookReady();
             } else {
-                ZitiMc.LOG.warn("This Simple Voice Chat version cannot be held to the OpenZiti/zrok tunnel; voice chat "
+                ModLog.LOG.warn("This Simple Voice Chat version cannot be held to the OpenZiti/zrok tunnel; voice chat "
                     + "is off on OpenZiti/zrok connections");
             }
         }
         VoiceMixinPlugin.load("de.maxhenkel.voicechat.plugins.PluginManager");
         if (!VoiceMixinPlugin.applied(VoiceMixinPlugin.SERVER_GUARD)) {
-            ZitiMc.LOG.warn("This Simple Voice Chat version's server socket cannot be held by OpenZiti MC; its voice "
+            ModLog.LOG.warn("This Simple Voice Chat version's server socket cannot be held by OpenZiti MC; its voice "
                 + "server stays off on a server that can host over OpenZiti/zrok");
             registration.registerEvent(VoicechatServerStartingEvent.class, this::serverStarting, Integer.MIN_VALUE);
             registration.registerEvent(VoicechatServerStartedEvent.class, this::serverStarted);
@@ -75,14 +76,14 @@ public final class ZitiVoicePlugin implements VoicechatPlugin {
         Object used = SvcInternals.serverSocket();
         if (used == expected) return;
         if (used == null) {
-            ZitiMc.LOG.error("Cannot tell which socket Simple Voice Chat's voice server uses; it may accept voice from "
+            ModLog.LOG.error("Cannot tell which socket Simple Voice Chat's voice server uses; it may accept voice from "
                 + "outside OpenZiti/zrok");
             return;
         }
-        ZitiMc.LOG.error("Another Simple Voice Chat plugin set the voice socket ({}) on a server that can host over "
+        ModLog.LOG.error("Another Simple Voice Chat plugin set the voice socket ({}) on a server that can host over "
             + "OpenZiti/zrok; stopping Simple Voice Chat's voice server", used.getClass().getName());
         if (!SvcInternals.stopServer()) {
-            ZitiMc.LOG.error("Could not stop Simple Voice Chat's voice server; it may accept voice from outside "
+            ModLog.LOG.error("Could not stop Simple Voice Chat's voice server; it may accept voice from outside "
                 + "OpenZiti/zrok");
         }
     }

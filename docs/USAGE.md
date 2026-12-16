@@ -33,7 +33,7 @@ How to choose: [FAQ.md](FAQ.md#zrok-or-openziti).
 | No port while hosting | The OpenZiti or zrok listener takes the place of Minecraft's normal port, which is never opened, not even while the bind runs. If the bind fails, nothing listens and the world is not opened. | [HOSTING.md](HOSTING.md#what-hosting-does) |
 | `/publish` | Follows the dedicated server settings, not the Open to LAN screen. | [HOSTING.md](HOSTING.md#a-dedicated-server) |
 | Dedicated server over OpenZiti | `serverEnabled`, `serviceName` and an identity in `config/openziti.json`. | [HOSTING.md](HOSTING.md#a-dedicated-server) |
-| Dedicated server over zrok | `serverEnabled`, `zrok2Mode`, the enable token and share settings in `config/openziti.json`. | [ZROK2.md](ZROK2.md#a-dedicated-server) |
+| Dedicated server over zrok | `serverEnabled`, `serverNetwork`, the enable token and share settings in `config/openziti.json`. | [ZROK2.md](ZROK2.md#a-dedicated-server) |
 
 ## Who can join
 
@@ -67,7 +67,7 @@ How to choose: [FAQ.md](FAQ.md#zrok-or-openziti).
 | --- | --- | --- |
 | Settings screen | **Mods**, **OpenZiti MC**, settings button (needs Mod Menu). Status at the top: identity file, OpenZiti and zrok connections, zrok errors. | [INSTALL.md](INSTALL.md#step-3-check-that-the-mod-loaded) |
 | OpenZiti settings | `identityPath`, `serverEnabled`, `serviceName`, `networkDebug`. | [HOSTING.md](HOSTING.md#settings) |
-| zrok settings | `zrok2Mode`, `zrok2ShareName`, `zrok2ShareOpen`, `zrok2AccessGrants` and the rest. | [ZROK2.md](ZROK2.md#settings) |
+| zrok settings | `serverNetwork`, `zrok2ShareName`, `zrok2ShareOpen`, `zrok2AccessGrants` and the rest. | [ZROK2.md](ZROK2.md#settings) |
 | Upgrade from 0.4.x | Automatic on the first start: the 0.4.x files are backed up, then upgraded. A toast names the backup folder. | [INSTALL.md](INSTALL.md#upgrading-from-04x), [CHANGELOG.md](CHANGELOG.md#upgrading-from-04x) |
 | Log | `logs/openziti-mc.log`. It counts the zrok friends granted or revoked without naming them, but it names your shares and services: remove those before you post it in a bug report. | [TROUBLESHOOTING.md](TROUBLESHOOTING.md#logs) |
 

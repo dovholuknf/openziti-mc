@@ -1,12 +1,14 @@
 package org.openziti.minecraft.voice;
 
+import org.openziti.minecraft.ModLog;
 import io.netty.channel.AbstractChannel;
 import io.netty.channel.Channel;
-import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.address.ZitiSocketAddress;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Makes a dialed Ziti channel report the {@link ZitiSocketAddress} it was dialed with as its remote address. The SDK's
@@ -18,7 +20,8 @@ public final class VoiceAddress {
 
     private static final Field REMOTE = remoteField();
     private static volatile boolean hookReady;
-    private static volatile Channel lastZiti;
+    /** Every dialed Ziti channel still open: the play connection and any server-list ping alike. */
+    private static final Set<Channel> ZITI = ConcurrentHashMap.newKeySet();
 
     private VoiceAddress() {}
 
@@ -27,8 +30,8 @@ public final class VoiceAddress {
             Field f = AbstractChannel.class.getDeclaredField("remoteAddress");
             f.setAccessible(true);
             return f;
-        } catch (Throwable t) {
-            ZitiMc.LOG.warn("Cannot set the remote address of Ziti channels; voice chat over Ziti is off: {}", t.toString());
+        } catch (Exception | LinkageError t) {
+            ModLog.LOG.warn("Cannot set the remote address of Ziti channels; voice chat over Ziti is off: {}", t.toString());
             return null;
         }
     }
@@ -42,20 +45,25 @@ public final class VoiceAddress {
         hookReady = true;
     }
 
-    /** True while the last Ziti game connection is open. */
-    public static boolean zitiConnectionOpen() {
-        Channel c = lastZiti;
-        return c != null && c.isOpen();
+    /**
+     * True while the play connection {@code play} is an open Ziti dial. A server-list ping dials too, so the answer
+     * must not follow whichever channel was dialed last. When the play connection's channel is unknown (null), true
+     * while any Ziti dial is open: the fail-closed side, since the play connection may be that one.
+     */
+    public static boolean zitiConnectionOpen(Channel play) {
+        if (play != null) return play.isOpen() && ZITI.contains(play);
+        for (Channel c : ZITI) if (c.isOpen()) return true;
+        return false;
     }
 
     /** Sets {@code channel}'s remote address to {@code address}, when the voice hook is ready. */
     public static void mark(Channel channel, ZitiSocketAddress address) {
-        lastZiti = channel;
+        if (ZITI.add(channel)) channel.closeFuture().addListener(f -> ZITI.remove(channel));
         if (!hookReady || REMOTE == null || !(channel instanceof AbstractChannel)) return;
         try {
             REMOTE.set(channel, address);
-        } catch (Throwable t) {
-            ZitiMc.LOG.debug("Could not set the remote address of {}: {}", channel, t.toString());
+        } catch (Exception | LinkageError t) {
+            ModLog.LOG.debug("Could not set the remote address of {}: {}", channel, t.toString());
         }
     }
 
@@ -69,7 +77,7 @@ public final class VoiceAddress {
                     f.setAccessible(true);
                     Object v = f.get(connection);
                     if (v instanceof Channel ch) return ch;
-                } catch (Throwable ignored) {
+                } catch (Exception | LinkageError ignored) {
                     // next field
                 }
             }

@@ -15,11 +15,12 @@ def javaVersion = project.property("java_version") as int
 // Mod dependencies go on modImplementation when Loom remaps them, plain implementation when it does not.
 def modDeps = unobfuscated ? "implementation" : "modImplementation"
 
-// Ziti SDK: the 0.36.0 and 0.28.1 bands use our patched builds (local-maven/, see DESIGN.md "Patched Ziti SDK"). Pass
-// -PupstreamZiti to build against the upstream release instead. 26.x stays upstream.
+// Ziti SDK: the 0.36.1 and 0.28.1 bands use our patched builds (local-maven/, see DESIGN.md "Patched Ziti SDK"). Pass
+// -PupstreamZiti to build against the upstream release instead. 26.x stays upstream: no patched build exists for the
+// Java 25 band, so 26.x has no latency router pick (DESIGN.md "Release bands").
 def zitiVersion = project.property("ziti_version") as String
 if (!mcVersion.startsWith("26") && !project.hasProperty("upstreamZiti")) {
-    if (zitiVersion == "0.36.0") zitiVersion = project.property("ziti_patched_version") as String
+    if (zitiVersion == "0.36.1") zitiVersion = project.property("ziti_patched_version") as String
     else if (zitiVersion == "0.28.1") zitiVersion = project.property("ziti_patched_version_j17") as String
 }
 
@@ -146,6 +147,10 @@ configurations {
         // 26.x ships JNA (5.17.0 on 26.1-26.3, 5.19.1 on 26.4). A second, bundled copy crashed 26.3 clients natively
         // at startup in 3 of 8 boots (0 of 4 without it). The SDK's libsodium binding uses the game's.
         if (unobfuscated) exclude group: "net.java.dev.jna"
+        // The SDK's runtime dependencies include slf4j-simple. Bundled, it is a second SLF4J provider next to the
+        // game's (log4j-slf4j2) and a dedicated server warns "multiple providers" at start. The game supplies
+        // slf4j-api and the provider.
+        exclude group: "org.slf4j"
     }
 }
 
@@ -167,7 +172,7 @@ dependencies {
         exclude group: "io.netty"
     }
     // The SDK brings lazysodium at runtime only; CachedSodiumLoader compiles against its oldest
-    // version used here (0.28.1 has 5.1.4, 0.36.0 has 5.2.0) and runs on whichever the SDK brings.
+    // version used here (0.28.1 has 5.1.4, 0.36.1 has 5.2.0) and runs on whichever the SDK brings.
     compileOnly "com.goterl:lazysodium-java:5.1.4"
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
@@ -227,7 +232,7 @@ shadowJar {
     // another mod's copy, or theirs for ours. Essential's kotlinx.coroutines build and ViaFabricPlus's jjwt both lost
     // to ours on 1.20.1. Every third-party package we bundle moves under our own package.
     // Shadow also rewrites string constants that name these packages (BouncyCastle's algorithm classes, jjwt's impl
-    // classes, the Class.forName calls in our own IdentityFiles and ZitiSocketChannelMixin), and moves their
+    // classes, the Class.forName calls in our own IdentityFiles), and moves their
     // resources.
     // Left alone, on purpose:
     // - kotlin (stdlib and kotlin-reflect): kotlin-reflect reads the built-in types (kotlin.Any and the rest) from

@@ -1,8 +1,8 @@
 package org.openziti.minecraft.voice.svc;
 
+import org.openziti.minecraft.ModLog;
 import de.maxhenkel.voicechat.api.RawUdpPacket;
 import de.maxhenkel.voicechat.api.VoicechatSocket;
-import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.voice.VoiceHost;
 
 import java.io.IOException;
@@ -56,10 +56,10 @@ public final class ZitiVoiceServerSocket implements VoicechatSocket, VoiceHost.S
                 Thread reader = new Thread(() -> readUdp(s), "openziti-voice-udp");
                 reader.setDaemon(true);
                 reader.start();
-                ZitiMc.LOG.info("Simple Voice Chat runs on the OpenZiti MC socket (UDP {}:{}, plus voice over "
+                ModLog.LOG.info("Simple Voice Chat runs on the OpenZiti MC socket (UDP {}:{}, plus voice over "
                     + "OpenZiti/zrok)", loopbackOnly ? "loopback" : "port", s.getLocalPort());
             } catch (IOException e) {
-                ZitiMc.LOG.warn("Simple Voice Chat UDP port {} not available ({}); voice over OpenZiti/zrok only",
+                ModLog.LOG.warn("Simple Voice Chat UDP port {} not available ({}); voice over OpenZiti/zrok only",
                     port, e.toString());
             }
             VoiceHost.setSink(this);
@@ -71,7 +71,7 @@ public final class ZitiVoiceServerSocket implements VoicechatSocket, VoiceHost.S
         try {
             return InetAddress.getByName(bindAddress);
         } catch (IOException e) {
-            ZitiMc.LOG.warn("Voice chat bind address '{}' not usable; binding to every address", bindAddress);
+            ModLog.LOG.warn("Voice chat bind address '{}' not usable; binding to every address", bindAddress);
             return null;
         }
     }
@@ -89,7 +89,7 @@ public final class ZitiVoiceServerSocket implements VoicechatSocket, VoiceHost.S
                 System.arraycopy(p.getData(), p.getOffset(), data, 0, p.getLength());
                 queue.offer(new Packet(data, p.getSocketAddress()));
             } catch (IOException e) {
-                if (!s.isClosed()) ZitiMc.LOG.debug("Voice chat UDP read failed: {}", e.toString());
+                if (!s.isClosed()) ModLog.LOG.debug("Voice chat UDP read failed: {}", e.toString());
             }
         }
     }
@@ -144,7 +144,7 @@ public final class ZitiVoiceServerSocket implements VoicechatSocket, VoiceHost.S
             if (socket != null) {
                 try {
                     socket.close();
-                } catch (Throwable ignored) {
+                } catch (Exception | LinkageError ignored) {
                     // Some JDKs throw an Error closing a datagram socket.
                 }
             }

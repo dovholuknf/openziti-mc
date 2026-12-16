@@ -35,34 +35,25 @@ public final class Intermediary {
      * none with that exact descriptor.
      */
     public static Method method(String owner, String name, String desc) {
-        Class<?> c = cls(owner);
-        if (c == null) return null;
-        String runtime = MAP.mapMethodName("intermediary", owner.replace('/', '.'), name, desc);
-        Class<?>[] params = params(desc);
-        if (params == null) return null;
-        Class<?> ret = type(Type.getReturnType(desc));
-        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
-            for (Method m : k.getDeclaredMethods()) {
-                if (m.getName().equals(runtime) && Arrays.equals(m.getParameterTypes(), params)
-                    && (ret == null || m.getReturnType() == ret)) {
-                    m.setAccessible(true);
-                    return m;
-                }
-            }
-        }
-        return null;
+        return find(owner, name, desc, true);
     }
 
     /** Like {@link #method}, but any return type matches; the descriptor's return type is ignored. */
     public static Method methodAnyReturn(String owner, String name, String desc) {
+        return find(owner, name, desc, false);
+    }
+
+    private static Method find(String owner, String name, String desc, boolean matchReturn) {
         Class<?> c = cls(owner);
         if (c == null) return null;
         String runtime = MAP.mapMethodName("intermediary", owner.replace('/', '.'), name, desc);
         Class<?>[] params = params(desc);
         if (params == null) return null;
+        Class<?> ret = matchReturn ? type(Type.getReturnType(desc)) : null;
         for (Class<?> k = c; k != null; k = k.getSuperclass()) {
             for (Method m : k.getDeclaredMethods()) {
-                if (m.getName().equals(runtime) && Arrays.equals(m.getParameterTypes(), params)) {
+                if (m.getName().equals(runtime) && Arrays.equals(m.getParameterTypes(), params)
+                    && (ret == null || m.getReturnType() == ret)) {
                     m.setAccessible(true);
                     return m;
                 }

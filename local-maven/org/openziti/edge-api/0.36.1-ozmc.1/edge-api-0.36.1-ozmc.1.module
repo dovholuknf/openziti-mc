@@ -1,0 +1,131 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.openziti",
+    "module": "edge-api",
+    "version": "0.36.1-ozmc.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 11,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "edge-api-0.36.1-ozmc.1.jar",
+          "url": "edge-api-0.36.1-ozmc.1.jar",
+          "size": 619704,
+          "sha512": "4b286382cb3ca9dab1aa0038592106ccf83c5383603948bf362f9d68c979e42a674dbb87b1a981f5f03ce088bdb93b350aa7e07aa61aa5028c18e0b337c2d7fa",
+          "sha256": "39361c52253589e61da897870e7c7f9227fc6d74539ee5b1df2345b8e1553111",
+          "sha1": "4e30a3fa184825e8576ed14b5ab39bfd22de4a20",
+          "md5": "d0a749dfc1b64470b49255629a459edf"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 11,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "com.google.code.findbugs",
+          "module": "jsr305",
+          "version": {
+            "requires": "3.0.2"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-core",
+          "version": {
+            "requires": "2.23.0"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-annotations",
+          "version": {
+            "requires": "2.23"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "2.23.0"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.datatype",
+          "module": "jackson-datatype-jsr310",
+          "version": {
+            "requires": "2.23.0"
+          }
+        },
+        {
+          "group": "org.openapitools",
+          "module": "jackson-databind-nullable",
+          "version": {
+            "requires": "0.2.13"
+          }
+        },
+        {
+          "group": "jakarta.annotation",
+          "module": "jakarta.annotation-api",
+          "version": {
+            "requires": "1.3.5"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "edge-api-0.36.1-ozmc.1.jar",
+          "url": "edge-api-0.36.1-ozmc.1.jar",
+          "size": 619704,
+          "sha512": "4b286382cb3ca9dab1aa0038592106ccf83c5383603948bf362f9d68c979e42a674dbb87b1a981f5f03ce088bdb93b350aa7e07aa61aa5028c18e0b337c2d7fa",
+          "sha256": "39361c52253589e61da897870e7c7f9227fc6d74539ee5b1df2345b8e1553111",
+          "sha1": "4e30a3fa184825e8576ed14b5ab39bfd22de4a20",
+          "md5": "d0a749dfc1b64470b49255629a459edf"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "edge-api-0.36.1-ozmc.1-sources.jar",
+          "url": "edge-api-0.36.1-ozmc.1-sources.jar",
+          "size": 359626,
+          "sha512": "bdf62e99c9ca1975e0b81058c0224177a8f3eb0eaea67e7a0d005d6362b4f69d4dd00066224f0e0658b3db4742c3b200120f096d2813338b8677090a08c190aa",
+          "sha256": "235772063948599dfb887805b2a65e560e4b1bdcc0278a982671f25728f465e5",
+          "sha1": "7f966b940894dc67eb80b787bbff96efb54778ce",
+          "md5": "fe0eeba855d1e27c84cb201101fe834e"
+        }
+      ]
+    }
+  ]
+}

@@ -69,6 +69,7 @@ public final class ListenerChildren extends ChannelInitializer<Channel> {
             ch.close();
             return;
         }
+        ch.pipeline().addFirst(new CloseQuiet());
         ch.pipeline().addLast(vanilla);
     }
 }

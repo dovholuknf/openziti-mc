@@ -86,7 +86,7 @@ function Ask([string]$prompt, [string]$default) {
 
 Write-Host ""
 Write-Host "OpenZiti MC installer" -ForegroundColor Green
-Write-Host "Downloads OpenZiti MC + the four required Fabric dependencies into your"
+Write-Host "Downloads OpenZiti MC, Fabric API, Cloth Config and Mod Menu into your"
 Write-Host "Minecraft mods folder. Press Enter at any prompt to accept the default."
 
 # -- Inputs ------------------------------------------------------------------
@@ -172,7 +172,7 @@ try {
     throw
 }
 
-# Modrinth dependencies. Architectury is gone (v0.3.0 dropped it: Fabric-only now).
+# Modrinth dependencies (Mod Menu is optional in the mod, installed here for its settings button).
 $modrinthMods = @(
     @{ slug = "fabric-api";   label = "Fabric API" }
     @{ slug = "cloth-config"; label = "Cloth Config" }
@@ -188,7 +188,9 @@ foreach ($mod in $modrinthMods) {
         if (-not $versions -or $versions.Count -eq 0) {
             throw "No $($mod.label) version matches $MinecraftVersion + Fabric. Check that Modrinth has a $($mod.label) build for MC $MinecraftVersion."
         }
-        $latest  = $versions[0]
+        # Same rule as fetch-mods.ps1: the newest release, else the newest version of any type.
+        $latest  = @($versions | Where-Object { $_.version_type -eq "release" })[0]
+        if (-not $latest) { $latest = $versions[0] }
         $primary = $latest.files | Where-Object { $_.primary } | Select-Object -First 1
         if (-not $primary) { $primary = $latest.files[0] }
         $plan += [PSCustomObject]@{
@@ -253,7 +255,7 @@ if ($toDownload.Count -gt 0) {
     Write-Host ""
     Write-Host "  Total: $totalMb MB across $($toDownload.Count) jars"
 } else {
-    Write-Host "Nothing to download -- all five jars are already in place." -ForegroundColor Green
+    Write-Host "Nothing to download -- all four jars are already in place." -ForegroundColor Green
 }
 
 if (($toDownload.Count -gt 0 -or $toRemove.Count -gt 0) -and -not $NonInteractive) {
@@ -297,7 +299,10 @@ if ($toRemove.Count -gt 0) {
 
 # -- Optional identity copy --------------------------------------------------
 
-Write-Banner "OpenZiti identity"
+Write-Banner "OpenZiti identity (optional)"
+
+Write-Host "Only needed to host or join over your own OpenZiti network. zrok needs no identity file:"
+Write-Host "the game asks for your zrok enable token the first time you use it."
 
 $identityDestDir  = Join-Path $ConfigDir "openziti"
 $identityDestFile = Join-Path $identityDestDir "identity.json"
@@ -339,7 +344,7 @@ if ($IdentityFile) {
         Write-Host "  Identity placed at: $identityDestFile" -ForegroundColor Green
     }
 } elseif (-not (Test-Path -LiteralPath $identityDestFile -PathType Leaf)) {
-    Write-Host "  No identity placed. When you have one, copy it to:" -ForegroundColor Yellow
+    Write-Host "  No identity placed. Fine for zrok. For OpenZiti, choose the identity file on the Network screens in game, or copy it to:" -ForegroundColor Yellow
     Write-Host "    $identityDestFile"
 }
 
@@ -349,6 +354,6 @@ Write-Banner "Done"
 Write-Host "$($plan.Count) jars in place at $ModsDir ($($toSkip.Count) skipped, $($toDownload.Count) downloaded, $($toRemove.Count) stale removed)." -ForegroundColor Green
 Write-Host ""
 Write-Host "Launch Minecraft, pick the Fabric $MinecraftVersion profile, then:"
-Write-Host "  Mods -> OpenZiti MC -> Configure  (verify identity path + service name)"
-Write-Host "  Multiplayer -> Add Server -> type the OpenZiti service name -> Done -> Join"
+Write-Host "  Multiplayer -> Add Server -> Network -> zrok (paste the share name) or OpenZiti (service name + identity) -> Join"
+Write-Host "  To host: Open to LAN -> Network -> zrok or OpenZiti"
 Write-Host ""

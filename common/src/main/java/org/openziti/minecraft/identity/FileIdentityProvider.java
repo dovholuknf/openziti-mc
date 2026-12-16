@@ -1,5 +1,6 @@
 package org.openziti.minecraft.identity;
 
+import org.openziti.minecraft.ModLog;
 import org.openziti.Ziti;
 import org.openziti.ZitiContext;
 import org.openziti.minecraft.ZitiMc;
@@ -46,8 +47,8 @@ public final class FileIdentityProvider implements IdentityProvider {
             // The mod reads the file once and builds the key store; the SDK never parses the file,
             // because its parser quotes a malformed file, key and all, in the log.
             IdentityFiles.Checked c = IdentityFiles.check(path);
-            if (c.problem() != null) throw new Refused(c.problem());
-            ZitiMc.LOG.info("Loading Ziti identity from {}", path);
+            if (c.problem() != null) throw new Refused(c.problem(), c.notAnIdentity());
+            ModLog.LOG.info("Loading Ziti identity from {}", path);
             cached = newContext(c.keystore());
             return cached;
         }
@@ -75,7 +76,7 @@ public final class FileIdentityProvider implements IdentityProvider {
             }
             if (added.size() != 1) {
                 for (ZitiContext ctx : added) Ziti.removeContext(ctx);
-                throw new Refused(IdentityFiles.NOT_AN_IDENTITY);
+                throw new Refused(IdentityFiles.NOT_AN_IDENTITY, true);
             }
             return added.get(0);
         }
@@ -83,18 +84,25 @@ public final class FileIdentityProvider implements IdentityProvider {
 
     /** The file failed the mod's own check; the message is for the player and holds none of the file. */
     public static final class Refused extends IOException {
+        private final boolean notAnIdentity;
+
         public Refused(String message) {
+            this(message, false);
+        }
+
+        /** {@code notAnIdentity}: the file is not an enrolled identity, which the screens word in the mod's own line. */
+        public Refused(String message, boolean notAnIdentity) {
             super(message);
+            this.notAnIdentity = notAnIdentity;
+        }
+
+        public boolean notAnIdentity() {
+            return notAnIdentity;
         }
     }
 
     @Override
     public synchronized void invalidate() {
         cached = null;
-    }
-
-    @Override
-    public String describe() {
-        return "file:" + path;
     }
 }

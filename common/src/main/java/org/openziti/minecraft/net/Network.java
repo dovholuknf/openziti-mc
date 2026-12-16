@@ -24,11 +24,6 @@ public enum Network {
         this.joinLabel = joinLabel;
     }
 
-    public Network next() {
-        Network[] all = values();
-        return all[(ordinal() + 1) % all.length];
-    }
-
     /** Null for blank or unknown values. */
     public static Network fromId(String id) {
         if (id == null) return null;

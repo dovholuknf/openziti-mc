@@ -23,7 +23,7 @@ import java.util.List;
 public final class Zrok2Client {
 
     private static final String MEDIA_TYPE = "application/zrok.v1+json";
-    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration TIMEOUT = org.openziti.minecraft.Timeouts.ZROK_REST;
     /** Longest part of an error body copied into an exception message. */
     private static final int MAX_ERROR_DETAIL = 300;
 
@@ -149,30 +149,6 @@ public final class Zrok2Client {
     }
 
     /**
-     * True when GET /overview shows that environment {@code envZId} of this account no longer
-     * has frontend {@code frontendToken}. False when it still does, or when the environment is
-     * not in this account's list (another account's, or gone), since then nothing confirms it.
-     * /unaccess answers 404 both for a missing frontend and for a failed lookup or delete, so a
-     * 404 alone does not prove the access is gone.
-     */
-    public boolean frontendConfirmedGone(String envZId, String frontendToken) throws IOException {
-        JsonObject overview = send("GET", "/overview", null).getAsJsonObject();
-        if (!overview.has("environments") || !overview.get("environments").isJsonArray()) return false;
-        for (JsonElement e : overview.getAsJsonArray("environments")) {
-            JsonObject ear = e.getAsJsonObject();
-            JsonObject env = ear.has("environment") && ear.get("environment").isJsonObject()
-                ? ear.getAsJsonObject("environment") : null;
-            if (env == null || !envZId.equals(Zrok2Environment.string(env, "zId"))) continue;
-            if (!ear.has("frontends") || !ear.get("frontends").isJsonArray()) return true;
-            for (JsonElement f : ear.getAsJsonArray("frontends")) {
-                if (frontendToken.equals(Zrok2Environment.string(f.getAsJsonObject(), "frontendToken"))) return false;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /**
      * GET /detail/share/{token}. Returns null when the share does not exist in any of this
      * account's environments.
      */
@@ -294,15 +270,6 @@ public final class Zrok2Client {
     /** GET /overview: every environment of the account with its shares and frontends (accesses). */
     public JsonObject overview() throws IOException {
         return send("GET", "/overview", null).getAsJsonObject();
-    }
-
-    /** DELETE /unshare; a 404 (already gone) counts as done. */
-    public void unshareQuietly(String envZId, String shareToken) throws IOException {
-        try {
-            unshare(envZId, shareToken);
-        } catch (Zrok2Exception e) {
-            if (e.status() != 404) throw e;
-        }
     }
 
     private static JsonArray array(List<String> values) {

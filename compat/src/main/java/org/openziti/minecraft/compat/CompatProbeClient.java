@@ -59,7 +59,7 @@ public final class CompatProbeClient implements ClientModInitializer {
             long handle = (long) glfw.getMethod("glfwGetCurrentContext").invoke(null);
             if (handle == 0L) return;
             glfw.getMethod("glfwSetWindowPos", long.class, int.class, int.class).invoke(null, handle, -20000, -20000);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.LOG.warn("compat probe: could not move the window off-screen: {}", t.toString());
         }
     }
@@ -70,7 +70,7 @@ public final class CompatProbeClient implements ClientModInitializer {
         if (ticks == 1) hideWindow();
         try {
             step(mc);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("client-phase-" + phase, false, CompatChecks.rootCause(t));
             finish(mc);
         }
@@ -145,7 +145,7 @@ public final class CompatProbeClient implements ClientModInitializer {
                 try {
                     NetworkScreensProbe.createWorld(mc, "compat-probe-" + System.currentTimeMillis());
                     next();
-                } catch (Throwable t) {
+                } catch (Exception | LinkageError t) {
                     CompatChecks.skip("lan-screen", "could not start a world here: " + CompatChecks.rootCause(t));
                     finish(mc);
                 }
@@ -373,6 +373,16 @@ public final class CompatProbeClient implements ClientModInitializer {
 
     /** A bare service name must resolve to the mod's Ziti address, which only happens if the resolver mixin ran. */
     private static void checkResolver() {
+        // Since D7 a one-word name with no saved Network is not guessed as OpenZiti, so register the network the way a
+        // saved entry does. Reflection: jars from before DialPlan (0.4.x) guess one-word names and need nothing.
+        try {
+            Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
+            Class.forName("org.openziti.minecraft.net.DialPlan")
+                .getMethod("register", String.class, network, String.class)
+                .invoke(null, "compatprobe", network.getField("OPENZITI").get(null), null);
+        } catch (ReflectiveOperationException e) {
+            // An older jar: it guesses the network itself.
+        }
         Optional<ResolvedServerAddress> r = ServerNameResolver.DEFAULT.resolveAddress(
             ServerAddress.parseString("compatprobe"));
         String got = r.map(a -> a.asInetSocketAddress().getClass().getName()).orElse("nothing");

@@ -8,6 +8,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.compat.FileDialogs;
 import org.openziti.minecraft.identity.IdentityFiles;
+import org.openziti.minecraft.identity.JwtEnrollment;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -52,7 +53,7 @@ public final class IdentityPicker {
     public boolean ready() {
         if (busy != null || error != null || path.isBlank()) return false;
         Path p = Paths.get(path);
-        return Files.isRegularFile(p) && !IdentityFiles.isJwt(p);
+        return Files.isRegularFile(p) && !JwtEnrollment.isJwt(p);
     }
 
     /** Opens the OS file dialog; the game keeps drawing while it is up. */
@@ -67,7 +68,7 @@ public final class IdentityPicker {
     public void accept(Path file) {
         int mine = ++pick;
         error = null;
-        if (!IdentityFiles.isJwt(file)) {
+        if (!JwtEnrollment.isJwt(file)) {
             path = file.toAbsolutePath().toString();
             busy = null;
             onChange.run();
@@ -81,7 +82,7 @@ public final class IdentityPicker {
             String failed = null;
             try {
                 done = ZitiMc.useIdentityFile(file).toAbsolutePath().toString();
-            } catch (Throwable th) {
+            } catch (Exception | LinkageError th) {
                 // The mod words its own failures; anything else could quote the token.
                 failed = th instanceof java.io.IOException && th.getMessage() != null
                     ? th.getMessage() : "Could not enroll " + file.getFileName() + ".";

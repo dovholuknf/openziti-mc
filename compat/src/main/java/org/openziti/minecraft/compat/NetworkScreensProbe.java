@@ -38,7 +38,7 @@ final class NetworkScreensProbe {
 
     /** The mod's network values, Internet / LAN, OpenZiti, zrok. */
     static Object[] networks() throws Exception {
-        return Class.forName("org.openziti.minecraft.net.Network").getEnumConstants();
+        return ModApi.networks();
     }
 
     /** Add Server, as the server list opens it for a new entry. */

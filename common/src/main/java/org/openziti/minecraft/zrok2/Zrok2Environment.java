@@ -1,8 +1,9 @@
 package org.openziti.minecraft.zrok2;
 
+import org.openziti.minecraft.ModLog;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.openziti.minecraft.identity.PrivateFiles;
+import org.openziti.minecraft.io.PrivateFiles;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -61,7 +62,7 @@ public record Zrok2Environment(Path root, String accountToken, String envZId, St
                     .getAsJsonObject(), "api_endpoint");
                 if (!api.isBlank()) return api.trim();
             } catch (IOException | RuntimeException e) {
-                org.openziti.minecraft.ZitiMc.LOG.warn("Ignoring unreadable {}: {}", cfg, e.getMessage());
+                org.openziti.minecraft.ModLog.LOG.warn("Ignoring unreadable {}: {}", cfg, e.getMessage());
             }
         }
         return DEFAULT_API_ENDPOINT;
@@ -73,7 +74,7 @@ public record Zrok2Environment(Path root, String accountToken, String envZId, St
         if (!Files.exists(envFile, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
         Path aside = root.resolve("environment.json.stale-" + System.currentTimeMillis());
         Files.move(envFile, aside);
-        org.openziti.minecraft.ZitiMc.LOG.warn("zrok2 environment at {} had no identity; moved its environment.json to {}",
+        org.openziti.minecraft.ModLog.LOG.warn("zrok2 environment at {} had no identity; moved its environment.json to {}",
             root, aside.getFileName());
     }
 

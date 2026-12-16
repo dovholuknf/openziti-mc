@@ -51,3 +51,6 @@ _site/
 site/node_modules/
 
 run-audit*/
+
+# Minecraft run logs (rotated, gzipped)
+*/logs/

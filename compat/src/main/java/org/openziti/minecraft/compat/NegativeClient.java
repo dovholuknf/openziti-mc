@@ -85,16 +85,15 @@ final class NegativeClient {
     private static String nameOf(net.minecraft.client.multiplayer.ServerList list, int i) {
         try {
             return String.valueOf(list.get(i).name);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             return "?";
         }
     }
 
     private static String networkId() {
         try {
-            Class<?> n = Class.forName("org.openziti.minecraft.net.Network");
-            return (String) n.getField("id").get(n.getField("OPENZITI").get(null));
-        } catch (Throwable t) {
+            return ModApi.networkId(ModApi.network("OPENZITI"));
+        } catch (Exception | LinkageError t) {
             return "OPENZITI";
         }
     }
@@ -127,7 +126,7 @@ final class NegativeClient {
                 entry(str("name", "neg-good"), str("ip", "good.example:25565"), str("openzitiNetwork", networkId()),
                     str("openzitiIdentity", "some-identity"))), 1, "neg-good");
             // Leave the bad-tags file in place: the multiplayer screen opens next and loads it.
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-servers-dat-harness", false, CompatChecks.rootCause(t));
         }
     }
@@ -150,7 +149,7 @@ final class NegativeClient {
             boolean ok = n >= Math.max(minEntries, 0) && has;
             CompatChecks.record(check, ok, what + ": loaded " + n + " entries"
                 + (mustHave == null ? "" : has ? ", '" + mustHave + "' kept" : ", '" + mustHave + "' LOST"));
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record(check, false, what + ": load threw " + CompatChecks.rootCause(t));
         }
     }
@@ -158,16 +157,16 @@ final class NegativeClient {
     // ---- 7.4 Open to LAN ---------------------------------------------------------------------------------------
 
     private static Object cfg() throws Exception {
-        return Class.forName("org.openziti.minecraft.ZitiMc").getMethod("config").invoke(null);
+        return ModApi.config();
     }
 
     private static Object zitiMc(String method) throws Exception {
-        return Class.forName("org.openziti.minecraft.ZitiMc").getMethod(method).invoke(null);
+        return ModApi.call("ZitiMc", method);
     }
 
     private static String lanNetwork() throws Exception {
         Object c = cfg();
-        return String.valueOf(c.getClass().getField("lanNetwork").get(c));
+        return String.valueOf(ModApi.get(c, "lanNetwork"));
     }
 
     /** The Open to LAN screen shown and closed without Start: nothing changed, nothing hosted. */
@@ -184,7 +183,7 @@ final class NegativeClient {
                 "7.4 closed without Start: lanNetwork " + before + " -> " + after + ", hostingOnOverlay " + overlay
                     + ", published " + published + ", world " + (mc.level != null ? "running" : "GONE") + ", port "
                     + port + (tcp == null ? " refuses TCP" : " " + tcp));
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-lan-cancelled", false, CompatChecks.rootCause(t));
         }
     }
@@ -200,19 +199,17 @@ final class NegativeClient {
             Path id = dir.resolve("client-dead-identity.json");
             Files.writeString(id, NegativeProbe.deadIdentityJson(), StandardCharsets.UTF_8);
             Object c = cfg();
-            c.getClass().getField("identityPath").set(c, id.toString());
+            ModApi.set(c, "identityPath", id.toString());
             System.setProperty("openziti.compat.network", "OPENZITI");
             List<String> errors = new ArrayList<>();
-            Class.forName("org.openziti.minecraft.ZitiMc").getMethod("setHostErrorSink", java.util.function.Consumer.class)
-                .invoke(null, (java.util.function.Consumer<String>) errors::add);
+            ModApi.call(ModApi.ZITI_MC, "setHostErrorSink", (java.util.function.Consumer<String>) errors::add);
             // The Open to LAN screen prepares the host off the render thread before it presses Start: do the same.
-            Class<?> zm = Class.forName("org.openziti.minecraft.ZitiMc");
-            Object request = zm.getMethod("hostRequest").invoke(null);
-            Object net = Class.forName("org.openziti.minecraft.net.Network").getField("OPENZITI").get(null);
+            Object request = ModApi.call(ModApi.ZITI_MC, "hostRequest");
+            Object net = ModApi.network("OPENZITI");
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try {
-                    zm.getMethod("prepareHost", net.getClass(), request.getClass()).invoke(null, net, request);
-                } catch (Throwable ignored) {
+                    ModApi.call(ModApi.ZITI_MC, "prepareHost", net, request);
+                } catch (Exception | LinkageError ignored) {
                     // a dead controller: the Start below reports it
                 }
             }).get(60, java.util.concurrent.TimeUnit.SECONDS);
@@ -222,7 +219,7 @@ final class NegativeClient {
                 String thrown = null;
                 try {
                     LanScreens.startOpenZiti(mc, "neg-lan");
-                } catch (Throwable t) {
+                } catch (Exception | LinkageError t) {
                     thrown = CompatChecks.rootCause(t);
                 }
                 long ms = System.currentTimeMillis() - t0;
@@ -241,7 +238,7 @@ final class NegativeClient {
                         + ", error shown: " + (msg == null ? "NONE" : "'" + msg + "'")
                         + ", world " + (mc.level != null ? "running" : "GONE"));
             }
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.record("neg-lan-twice", false, CompatChecks.rootCause(t));
         }
     }

@@ -1,4 +1,4 @@
-# Controller-side setup for ziti-minecraft.
+# Controller-side setup for OpenZiti MC.
 #
 # Prompts for controller URL + admin credentials, logs in, then provisions:
 #   - server-mc and client-mc identities (tagged with role attributes)
@@ -68,8 +68,7 @@ Write-Host ""
 Write-Host "Next:"
 Write-Host "  1. Move server-mc.json -> <server-instance>\config\openziti\identity.json"
 Write-Host "  2. Move client-mc.json -> <client-instance>\config\openziti\identity.json"
-Write-Host "  3. On the server, set 'OpenZiti server enabled' on and 'Service name' to 'openziti-mc'"
-Write-Host "     via Mods -> OpenZiti MC -> Configure in-game, or write to <server-instance>\config\openziti.json:"
+Write-Host "  3. On a dedicated server, write <server-instance>\config\openziti.json:"
 Write-Host "       { ""identityPath"": ""config/openziti/identity.json"", ""serverEnabled"": true, ""serviceName"": ""openziti-mc"" }"
 Write-Host "     The client side needs no flag -- dialing service names is always active."
 Write-Host "  4. Launch MC. Multiplayer -> Add Server -> Server Address: openziti-mc -> Join."

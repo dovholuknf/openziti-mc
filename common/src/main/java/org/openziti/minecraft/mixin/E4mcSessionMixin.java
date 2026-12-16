@@ -27,7 +27,7 @@ public abstract class E4mcSessionMixin {
         ci.cancel();
         try {
             getClass().getMethod("stop").invoke(this);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             ZitiMc.LOG.debug("Could not mark the e4mc session stopped: {}", t.toString());
         }
     }

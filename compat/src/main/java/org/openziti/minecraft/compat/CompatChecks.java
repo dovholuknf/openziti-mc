@@ -175,7 +175,7 @@ final class CompatChecks {
             }
             else if (!client) skip.add(VOICECHAT_CLIENT_CODE);
             checkLinkage(root, skip);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             record("static-checks", false, t.toString());
         }
     }
@@ -208,7 +208,7 @@ final class CompatChecks {
                 } catch (ClassNotFoundException e) {
                     record("mixin " + simple(mixin), pseudo, pseudo ? "optional target " + target + " not installed"
                         : "target " + target + ": " + rootCause(e));
-                } catch (Throwable t) {
+                } catch (Exception | LinkageError t) {
                     record("mixin " + simple(mixin), false, "target " + target + ": " + rootCause(t));
                 }
             }
@@ -254,7 +254,7 @@ final class CompatChecks {
         try {
             org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
             record("mixin-audit", true, null);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             // The whole trace: the root cause alone does not say which mixin config broke the target.
             LOG.error("compat mixin-audit failed", t);
             record("mixin-audit", false, rootCause(t));
@@ -298,14 +298,14 @@ final class CompatChecks {
                         case "F" -> hasField(c, parts[2], parts[3], new HashSet<>());
                         default -> true;
                     };
-                } catch (Throwable reflectFailed) {
+                } catch (Exception | LinkageError reflectFailed) {
                     // Reflection loads every type in every member signature, and Fabric refuses client-only types
                     // on a server. Fall back to reading the owner's bytecode, which loads nothing.
                     ok = parts[0].equals("C") || declaresInBytecode(loader, owner, parts[0].equals("M"), parts[2],
                         parts[3], new HashSet<>());
                 }
                 if (!ok) missing.add(ref);
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 missing.add(ref + " (" + rootCause(t) + ")");
             }
         }

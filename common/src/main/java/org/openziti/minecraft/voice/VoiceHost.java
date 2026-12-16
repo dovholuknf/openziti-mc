@@ -1,5 +1,6 @@
 package org.openziti.minecraft.voice;
 
+import org.openziti.minecraft.ModLog;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import org.openziti.minecraft.ZitiMc;
@@ -84,10 +85,6 @@ public final class VoiceHost {
         if (sink == old) setSink(null);
     }
 
-    public static synchronized boolean running() {
-        return sink != null;
-    }
-
     /**
      * True while this server listens on OpenZiti or zrok only (vanilla TCP closed). Simple Voice Chat's UDP socket
      * then takes loopback datagrams only (the host's own player), so voice is no wider open than the game. Read from
@@ -104,7 +101,7 @@ public final class VoiceHost {
         Tunnel tunnel = new Tunnel(address, channel, sink);
         TUNNELS.put(address, tunnel);
         channel.closeFuture().addListener(f -> {
-            if (TUNNELS.remove(address, tunnel)) ZitiMc.LOG.info("Voice tunnel {} closed", address);
+            if (TUNNELS.remove(address, tunnel)) ModLog.LOG.info("Voice tunnel {} closed", address);
         });
         startWatchdog();
         return address;
@@ -126,6 +123,7 @@ public final class VoiceHost {
         return true;
     }
 
+    /** Test hook: open tunnels. Called by {@code VoiceDemuxTest} and, by reflection, the compat {@code VoiceProbe}. */
     public static int tunnels() {
         return TUNNELS.size();
     }
@@ -157,7 +155,7 @@ public final class VoiceHost {
         for (Tunnel t : TUNNELS.values()) {
             String why = t.expired(now);
             if (why == null) continue;
-            ZitiMc.LOG.info("Closing voice tunnel {}: {}", t.address, why);
+            ModLog.LOG.info("Closing voice tunnel {}: {}", t.address, why);
             t.forceClose();
         }
     }
@@ -247,7 +245,7 @@ public final class VoiceHost {
                 CLOSER.execute(() -> {
                     try {
                         z.getPeer().close();
-                    } catch (Throwable ignored) {
+                    } catch (Exception | LinkageError ignored) {
                         // closing anyway
                     }
                 });

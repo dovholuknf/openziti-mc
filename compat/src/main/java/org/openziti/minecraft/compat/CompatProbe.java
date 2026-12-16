@@ -46,7 +46,7 @@ public final class CompatProbe implements ModInitializer {
     }
 
     /**
-     * Serve mode (-Dopenziti.compat.serve=<stop file>): the server hosts its zrok share (serverEnabled and zrok2Mode in
+     * Serve mode (-Dopenziti.compat.serve=<stop file>): the server hosts its zrok share (serverEnabled and serverNetwork in
      * the run's config) until the runner, after a client has joined, creates the stop file.
      */
     private static void serve(net.minecraft.server.MinecraftServer server) {

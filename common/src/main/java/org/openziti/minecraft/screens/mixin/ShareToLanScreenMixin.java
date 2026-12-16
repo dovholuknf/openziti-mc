@@ -6,20 +6,23 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.util.HttpUtil;
 import org.openziti.minecraft.compat.Gfx;
 import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.compat.TokenBox;
 import org.openziti.minecraft.compat.Cycles;
 import org.openziti.minecraft.config.ZitiMcConfig;
 import org.openziti.minecraft.net.Network;
+import org.openziti.minecraft.screens.HostStart;
 import org.openziti.minecraft.screens.IdentityPicker;
+import org.openziti.minecraft.screens.UpdateGate;
+import org.openziti.minecraft.screens.HostForm;
 import org.openziti.minecraft.screens.NetworkScreens;
 import org.openziti.minecraft.screens.Ui;
+import org.openziti.minecraft.screens.VanillaWidgets;
 import org.openziti.minecraft.screens.ZrokSignup;
 import org.openziti.minecraft.zrok2.Zrok2Tokens;
 import org.spongepowered.asm.mixin.Final;
@@ -28,6 +31,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.IOException;
@@ -52,6 +56,7 @@ import java.util.concurrent.CompletionException;
 public abstract class ShareToLanScreenMixin extends Screen {
 
     @Shadow private EditBox portEdit;
+    @Shadow private int port;
     @Shadow @Final private static Component INFO_TEXT;
     @Shadow @Final private static Component PORT_INFO_TEXT;
 
@@ -71,7 +76,7 @@ public abstract class ShareToLanScreenMixin extends Screen {
     /** True while hosting is being prepared off the render thread; Start waits for it. */
     @Unique private boolean zitimc$preparing;
     /** The start being prepared; given up if the player leaves the screen first. */
-    @Unique private ZitiMc.HostRequest zitimc$request;
+    @Unique private HostStart zitimc$hostStart;
 
     /** y of the title, the hint under the share or service, and the drop hint, set by the layout. */
     @Unique private int zitimc$titleY;
@@ -90,9 +95,30 @@ public abstract class ShareToLanScreenMixin extends Screen {
     @Unique private EditBox zitimc$tokenBox;
     @Unique private Button zitimc$signup;
     @Unique private final List<AbstractWidget> zitimc$top = new ArrayList<>();
+    /** The Start button's state reads files; it is refreshed when its inputs change, not every frame. */
+    @Unique private final UpdateGate zitimc$gate = new UpdateGate();
 
     protected ShareToLanScreenMixin(Component title) {
         super(title);
+    }
+
+    /**
+     * Vanilla probes a free port when the screen is made and whenever the port box is blank, by opening a listening
+     * socket (a firewall prompt on Windows). The probe runs only for the vanilla LAN network, the one that needs a port;
+     * on the screen's first frame the network is not chosen yet, so {@link #zitimc$probePort} makes it then.
+     */
+    @Redirect(method = {"<init>", "tryParsePort"},
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/util/HttpUtil;getAvailablePort()I"))
+    private int zitimc$probe() {
+        return zitimc$network == Network.INTERNET ? HttpUtil.getAvailablePort() : 0;
+    }
+
+    /** Gives the port box vanilla's free-port hint, once the vanilla LAN network is the one shown. */
+    @Unique
+    private void zitimc$probePort() {
+        if (zitimc$network != Network.INTERNET || port != 0) return;
+        port = HttpUtil.getAvailablePort();
+        portEdit.setHint(Component.literal(String.valueOf(port)));
     }
 
     @Inject(method = "init", at = @At("TAIL"))
@@ -101,7 +127,7 @@ public abstract class ShareToLanScreenMixin extends Screen {
         if (zitimc$network == null) {
             Network last = Network.fromId(cfg.lanNetwork);
             zitimc$network = last == null ? Network.INTERNET : last;
-            zitimc$identity = new IdentityPicker(cfg.identityPath, () -> {});
+            zitimc$identity = new IdentityPicker(cfg.identityPath, zitimc$gate::markDirty);
             zitimc$service = cfg.serviceName;
             zitimc$share = Zrok2Tokens.name(cfg.zrok2ShareName);
             // Show the name a new share gets before Start, so the host can pass it on or change it.
@@ -110,16 +136,9 @@ public abstract class ShareToLanScreenMixin extends Screen {
             zitimc$emails = String.join(", ", cfg.zrok2AccessGrants);
         }
 
+        zitimc$vanillaStart = VanillaWidgets.lanStart(children());
         zitimc$top.clear();
-        zitimc$vanillaStart = null;
-        for (GuiEventListener l : children()) {
-            if (l instanceof Button b && b.getMessage().getContents() instanceof TranslatableContents tc
-                    && "lanServer.start".equals(tc.getKey())) {
-                zitimc$vanillaStart = b;
-            } else if (l instanceof AbstractWidget w && w.getY() == 100) {
-                zitimc$top.add(w);
-            }
-        }
+        zitimc$top.addAll(VanillaWidgets.lanTopRow(children(), zitimc$vanillaStart));
         if (zitimc$vanillaStart != null) zitimc$vanillaStart.visible = false;
 
         int x = width / 2 - 155;
@@ -129,6 +148,7 @@ public abstract class ShareToLanScreenMixin extends Screen {
             .create(x, 130, W, 20, Component.literal("Network"), (b, v) -> {
                 zitimc$network = v;
                 zitimc$layout();
+                zitimc$probePort();
             }));
         zitimc$networkButton.setTooltip(Tooltip.create(Component.literal(
             "LAN: players on your network join by address, as in vanilla.\n"
@@ -165,6 +185,7 @@ public abstract class ShareToLanScreenMixin extends Screen {
             .bounds(width / 2 - 155, height - 28, 150, 20).build());
         zitimc$titleY = 50;
         zitimc$layout();
+        zitimc$probePort();
     }
 
     @Unique
@@ -266,6 +287,19 @@ public abstract class ShareToLanScreenMixin extends Screen {
         zitimc$updateStart();
     }
 
+    /** Everything {@link #zitimc$updateStart} reads that is cheap to read; the picker's own changes mark the gate. */
+    @Unique
+    private int zitimc$startKey() {
+        int h = zitimc$network.ordinal();
+        h = UpdateGate.mix(h, zitimc$preparing);
+        h = UpdateGate.mix(h, zitimc$service);
+        h = UpdateGate.mix(h, zitimc$share);
+        h = UpdateGate.mix(h, zitimc$token);
+        h = UpdateGate.mix(h, zitimc$identity == null ? null : zitimc$identity.path());
+        h = UpdateGate.mix(h, zitimc$identity == null ? null : zitimc$identity.error());
+        return UpdateGate.mix(h, zitimc$vanillaStart != null && zitimc$vanillaStart.active);
+    }
+
     @Unique
     private void zitimc$updateStart() {
         if (zitimc$preparing) {
@@ -309,50 +343,25 @@ public abstract class ShareToLanScreenMixin extends Screen {
             cfg.identityPath = zitimc$identity.path();
             cfg.serviceName = zitimc$service.trim();
         } else if (n == Network.ZROK) {
-            String name = Zrok2Tokens.name(zitimc$share);
-            String before = Zrok2Tokens.name(cfg.zrok2ShareName);
             if (zitimc$tokenBox.visible) ZitiMc.setPendingAccountToken(zitimc$token);
-            boolean modeChanged = !name.isEmpty() && name.equals(before) && zitimc$open != cfg.zrok2ShareOpen;
-            if (modeChanged) {
-                String token = Zrok2Tokens.token(name);
-                boolean open = zitimc$open;
+            HostForm.Choice choice = HostForm.choose(cfg, zitimc$share, zitimc$open);
+            List<String> grants = NetworkScreens.emails(zitimc$emails);
+            if (choice.askFirst()) {
                 Screen self = this;
                 minecraft.setScreen(NetworkScreens.confirmModeScreen(yes -> {
                     if (yes) {
-                        synchronized (ZitiMc.SETTINGS_LOCK) {
-                            zitimc$saveZrok(cfg, name);
-                            cfg.zrok2RemakeConfirmed = Zrok2Tokens.remakeKey(token, open);
-                        }
+                        HostForm.approve(cfg, choice, grants);
                         minecraft.setScreen(self);
                         zitimc$publish(n);
                     } else {
                         minecraft.setScreen(self);
                     }
-                }, open, token));
+                }, choice.open(), choice.token()));
                 return;
             }
-            zitimc$saveZrok(cfg, name);
+            HostForm.save(cfg, choice, grants);
         }
         zitimc$publish(n);
-    }
-
-    @Unique
-    private void zitimc$saveZrok(ZitiMcConfig cfg, String name) {
-        // Under the settings lock: a /publish committing an older start's share must see all of this or none.
-        synchronized (ZitiMc.SETTINGS_LOCK) {
-            // A remake agreed for one share or mode never applies to another.
-            if (!name.equals(Zrok2Tokens.name(cfg.zrok2ShareName)) || zitimc$open == cfg.zrok2ShareOpen) {
-                cfg.zrok2RemakeShare = false;
-            }
-            // An approval names its share and mode (Zrok2Tokens.remakeKey), so it holds for a retry of that
-            // pair after a failed start, when the config already has the new mode; a successful
-            // reservation clears it (ZitiMc.commitLocked).
-            String key = name.isEmpty() ? "" : Zrok2Tokens.remakeKey(Zrok2Tokens.token(name), zitimc$open);
-            if (!key.equals(cfg.zrok2RemakeConfirmed)) cfg.zrok2RemakeConfirmed = "";
-            cfg.zrok2ShareName = name;
-            cfg.zrok2ShareOpen = zitimc$open;
-            cfg.zrok2AccessGrants = NetworkScreens.emails(zitimc$emails);
-        }
     }
 
     @Unique
@@ -369,38 +378,13 @@ public abstract class ShareToLanScreenMixin extends Screen {
         // run here first, so the game keeps drawing; only the bind is left for vanilla's Start.
         zitimc$preparing = true;
         Screen self = this;
-        // The settings as saved by this Start: a later Start's request replaces it.
-        ZitiMc.HostRequest request = ZitiMc.hostRequest();
-        zitimc$request = request;
-        CompletableFuture.supplyAsync(() -> {
-            try {
-                return ZitiMc.prepareHost(n, request);
-            } catch (IOException e) {
-                throw new CompletionException(e);
-            }
-        }).whenComplete((service, t) -> minecraft.execute(() -> {
-            zitimc$preparing = false;
-            zitimc$request = null;
-            if (t != null) {
-                Throwable why = t instanceof CompletionException && t.getCause() != null ? t.getCause() : t;
-                if (why instanceof ZitiMc.SupersededException) {
-                    // A later start or a closed screen replaced this one: nothing to show.
-                    ZitiMc.LOG.info("Host start on {} dropped: {}", n.hostLabel, why.getMessage());
-                    return;
-                }
-                ZitiMc.LOG.error("Preparing to host on {} failed", n.hostLabel, why);
-                ZitiMc.reportHostError(n.hostLabel + " hosting failed: " + why.getMessage());
-                if (minecraft.screen == self) minecraft.setScreen(null);
-                return;
-            }
-            // The player left the screen while it was preparing: do not open the world. The service
-            // goes only to this start, so it never reaches a later /publish or another screen's start.
-            if (minecraft.screen != self) return;
-            // Saved here, on the client thread, only if no later start saved its settings since.
-            if (n == Network.ZROK && !ZitiMc.commitHost(request, service)) return;
-            ZitiMc.setLanHost(n, service);
-            zitimc$pressVanillaStart();
-        }));
+        // The slow part and the "latest request wins" rules are shared with the 26.x Host World screen.
+        zitimc$hostStart = HostStart.begin(n, minecraft, new HostStart.Screen() {
+            @Override public boolean stillShown() { return minecraft.screen == self; }
+            @Override public void finished() { zitimc$preparing = false; zitimc$hostStart = null; }
+            @Override public void failed() { if (minecraft.screen == self) minecraft.setScreen(null); }
+            @Override public void prepared() { zitimc$pressVanillaStart(); }
+        });
     }
 
     @Unique
@@ -411,7 +395,7 @@ public abstract class ShareToLanScreenMixin extends Screen {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void zitimc$render(GuiGraphics g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         ci.cancel();
-        zitimc$updateStart();
+        if (zitimc$gate.due(zitimc$startKey())) zitimc$updateStart();
         super.render(g, mouseX, mouseY, partialTick);
         int cx = width / 2;
         int x = cx - 155;
@@ -456,9 +440,9 @@ public abstract class ShareToLanScreenMixin extends Screen {
     @Override
     public void removed() {
         super.removed();
-        if (zitimc$preparing && zitimc$request != null) {
-            ZitiMc.abandon(zitimc$request);
-            zitimc$request = null;
+        if (zitimc$preparing && zitimc$hostStart != null) {
+            zitimc$hostStart.abandon();
+            zitimc$hostStart = null;
         }
     }
 

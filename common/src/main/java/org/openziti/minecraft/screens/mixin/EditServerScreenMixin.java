@@ -6,11 +6,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.openziti.minecraft.compat.Gfx;
 import org.openziti.minecraft.ZitiMc;
@@ -23,6 +21,7 @@ import org.openziti.minecraft.net.NetworkHolder;
 import org.openziti.minecraft.screens.IdentityPicker;
 import org.openziti.minecraft.screens.NetworkScreens;
 import org.openziti.minecraft.screens.Ui;
+import org.openziti.minecraft.screens.VanillaWidgets;
 import org.openziti.minecraft.screens.ZrokSignup;
 import org.openziti.minecraft.zrok2.Zrok2Tokens;
 import org.spongepowered.asm.mixin.Final;
@@ -108,14 +107,8 @@ public abstract class EditServerScreenMixin extends Screen {
             }
         }
 
-        zitimc$packs = null;
-        zitimc$cancel = null;
-        for (GuiEventListener l : children()) {
-            if (l instanceof CycleButton<?> c) zitimc$packs = c;
-            else if (l instanceof Button b && b != addButton && b.getMessage().equals(CommonComponents.GUI_CANCEL)) {
-                zitimc$cancel = b;
-            }
-        }
+        zitimc$packs = VanillaWidgets.resourcePacks(children());
+        zitimc$cancel = VanillaWidgets.cancel(children(), addButton);
 
         int x = width / 2 - 100;
         zitimc$networkButton = addRenderableWidget(Cycles.<Network>builder(n -> Component.literal(n.joinLabel), zitimc$network)

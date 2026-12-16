@@ -22,8 +22,24 @@ Only the band modules are released: `mc-1.20.1` (1.20 to 1.20.4), `mc-1.20.5` (1
 to 26.1.2), `mc-26.2`, `mc-26.3` and `mc-26.4`; `scripts/list-modules.ps1 -Release` lists them. The others compile in CI so an API change shows up early.
 
 The OpenZiti SDK is [ziti-sdk-jvm](https://github.com/openziti/ziti-sdk-jvm) (`ziti` and `ziti-netty`), bundled into
-each jar from `local-maven/`: 0.28.1-ozmc.1 for the Java 17 band, 0.36.0-ozmc.2 for the Java 21 band. The 26.x jars
-bundle upstream 0.36.0. Netty is not bundled; the game's own is used.
+each jar from `local-maven/`: 0.28.1-ozmc.2 for the Java 17 band, 0.36.1-ozmc.1 for the Java 21 band. The 26.x jars
+bundle upstream 0.36.1. Netty is not bundled; the game's own is used.
+
+## local-maven/
+
+`local-maven/` is a Maven repository committed to the repo. It holds our patched builds of the OpenZiti Java SDK
+([ziti-sdk-jvm](https://github.com/openziti/ziti-sdk-jvm)), the `ziti` and `edge-api` artifacts:
+
+- `0.28.1-ozmc.1`, a fork of 0.28.1, the last release that runs on Java 17. The 1.20 to 1.20.4 jar uses it.
+- `0.36.0-ozmc.2`, a fork of 0.36.0. The 1.20.5 to 1.21.11 jar uses it. The 26.x jars use upstream 0.36.0.
+
+Why it exists: upstream binds and dials on whichever edge router answers first. The patch waits a short settle window,
+then picks the router with the lowest measured latency, logs the pick, and exposes it through `org.openziti.ZitiRouters`
+so the F3 screen can show the entry router. Details are in [DESIGN.md](DESIGN.md#patched-openziti-sdk).
+
+`gradle/mc-module.gradle` adds the folder as a Maven repository and picks the `-ozmc` version for the 1.x modules. The
+jars are bundled into the mod jar, so nobody needs the folder at run time, only to build. Pass `-PupstreamZiti` to build
+against the upstream release instead, for example to check whether the patch still matters.
 
 ## Build
 

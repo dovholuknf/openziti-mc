@@ -1,12 +1,12 @@
 package org.openziti.minecraft.screens;
 
+import org.openziti.minecraft.PublishTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.CommonComponents;
@@ -52,6 +52,8 @@ public abstract class HostWorldScreen extends Screen {
     private String zitimc$emails;
     private String zitimc$token = "";
     private boolean zitimc$open;
+    /** The Start button's state reads files; it is refreshed when its inputs change, not every frame. */
+    private final UpdateGate zitimc$gate = new UpdateGate();
 
     private int zitimc$dy;
     protected CycleButton<Network> zitimc$networkButton;
@@ -70,7 +72,7 @@ public abstract class HostWorldScreen extends Screen {
         ZitiMcConfig cfg = ZitiMc.config();
         Network last = Network.fromId(cfg.lanNetwork);
         zitimc$network = last == Network.OPENZITI ? Network.OPENZITI : Network.ZROK;
-        zitimc$identity = new IdentityPicker(cfg.identityPath, () -> {});
+        zitimc$identity = new IdentityPicker(cfg.identityPath, zitimc$gate::markDirty);
         zitimc$service = cfg.serviceName == null ? "" : cfg.serviceName;
         zitimc$share = Zrok2Tokens.name(cfg.zrok2ShareName);
         zitimc$open = cfg.zrok2ShareOpen;
@@ -193,8 +195,26 @@ public abstract class HostWorldScreen extends Screen {
         zitimc$updateStart();
     }
 
+    /** Everything {@link #zitimc$updateStart} reads that is cheap to read; the picker's own changes mark the gate. */
+    private int zitimc$startKey() {
+        int h = zitimc$network.ordinal();
+        h = UpdateGate.mix(h, zitimc$preparing);
+        h = UpdateGate.mix(h, zitimc$service);
+        h = UpdateGate.mix(h, zitimc$share);
+        h = UpdateGate.mix(h, zitimc$token);
+        h = UpdateGate.mix(h, zitimc$identity.path());
+        h = UpdateGate.mix(h, zitimc$identity.error());
+        return UpdateGate.mix(h, server() != null);
+    }
+
     private void zitimc$updateStart() {
         if (zitimc$start == null) return;
+        if (zitimc$preparing) {
+            zitimc$start.active = false;
+            zitimc$start.setMessage(Component.literal("Preparing " + zitimc$network.hostLabel + "..."));
+            zitimc$start.setTooltip(null);
+            return;
+        }
         boolean ok;
         Component why = null;
         if (zitimc$network == Network.OPENZITI) {
@@ -224,62 +244,68 @@ public abstract class HostWorldScreen extends Screen {
             cfg.identityPath = zitimc$identity.path();
             cfg.serviceName = zitimc$service.trim();
         } else {
-            String name = Zrok2Tokens.name(zitimc$share);
-            String before = Zrok2Tokens.name(cfg.zrok2ShareName);
             if (Widgets.visible(zitimc$tokenBox)) ZitiMc.setPendingAccountToken(zitimc$token);
-            boolean modeChanged = !name.isEmpty() && name.equals(before) && zitimc$open != cfg.zrok2ShareOpen;
-            // A remake approval (here or in Mod Menu) names its share and mode (Zrok2Tokens.remakeKey), and hosting
-            // remakes only that pair. It holds for a retry of that pair after a failed start, and the reservation
-            // clears it once it succeeds; another share or mode drops it, and a new mode asks again below.
-            String key = name.isEmpty() ? "" : Zrok2Tokens.remakeKey(Zrok2Tokens.token(name), zitimc$open);
-            boolean sameShare = !name.isEmpty() && name.equals(before);
-            // Under the settings lock: a /publish committing an older start's share must not interleave.
-            synchronized (ZitiMc.SETTINGS_LOCK) {
-                if (!sameShare || modeChanged) cfg.zrok2RemakeShare = false;
-                if (!key.equals(cfg.zrok2RemakeConfirmed)) cfg.zrok2RemakeConfirmed = "";
-            }
-            if (modeChanged && cfg.zrok2RemakeConfirmed.isEmpty()) {
-                String token = Zrok2Tokens.token(name);
+            HostForm.Choice choice = HostForm.choose(cfg, zitimc$share, zitimc$open);
+            List<String> grants = NetworkScreens.emails(zitimc$emails);
+            if (choice.askFirst()) {
                 Screen self = this;
-                ClientUi.setScreen(minecraft, new ConfirmScreen(yes -> {
+                ClientUi.setScreen(minecraft, NetworkScreens.confirmModeScreen(yes -> {
                     if (yes) {
-                        synchronized (ZitiMc.SETTINGS_LOCK) {
-                            cfg.zrok2RemakeConfirmed = key;
-                            zitimc$saveZrok(cfg, name);
-                        }
+                        HostForm.approve(cfg, choice, grants);
                         zitimc$publish(n);
                     } else {
                         ClientUi.setScreen(minecraft, self);
                     }
-                }, Component.translatable("text.openziti.zrok2.confirmMode.title"),
-                    Component.translatable(zitimc$open
-                        ? "text.openziti.zrok2.confirmMode.open" : "text.openziti.zrok2.confirmMode.closed", token)));
+                }, choice.open(), choice.token()));
                 return;
             }
-            zitimc$saveZrok(cfg, name);
+            HostForm.save(cfg, choice, grants);
         }
         zitimc$publish(n);
     }
 
-    private void zitimc$saveZrok(ZitiMcConfig cfg, String name) {
-        synchronized (ZitiMc.SETTINGS_LOCK) {
-            cfg.zrok2ShareName = name;
-            cfg.zrok2ShareOpen = zitimc$open;
-            cfg.zrok2AccessGrants = NetworkScreens.emails(zitimc$emails);
+    /** True while the share and the context are prepared off the render thread; Start waits for it. */
+    private boolean zitimc$preparing;
+    private HostStart zitimc$hostStart;
+
+    /**
+     * The REST calls and the context load run off the render thread first (as on the Open to LAN screen up to
+     * 1.21.11), so the game keeps drawing; only the bind is left for the publish, on the prepared service.
+     */
+    private void zitimc$publish(Network n) {
+        ZitiMc.saveConfig();
+        if (server() == null || zitimc$preparing) return;
+        zitimc$preparing = true;
+        Screen self = this;
+        zitimc$hostStart = HostStart.begin(n, minecraft, new HostStart.Screen() {
+            @Override public boolean stillShown() { return ClientUi.screen(minecraft) == self; }
+            @Override public void finished() { zitimc$preparing = false; zitimc$hostStart = null; }
+            @Override public void failed() { if (ClientUi.screen(minecraft) == self) ClientUi.setScreen(minecraft, null); }
+            @Override public void prepared() { zitimc$bind(n); }
+        });
+        zitimc$updateStart();
+    }
+
+    /** Leaving the screen while it prepares gives the start up, so it never reaches zrok2 or the settings. */
+    @Override
+    public void removed() {
+        super.removed();
+        if (zitimc$preparing && zitimc$hostStart != null) {
+            zitimc$hostStart.abandon();
+            zitimc$hostStart = null;
         }
     }
 
-    private void zitimc$publish(Network n) {
-        ZitiMc.saveConfig();
+    /** The listener binds on the service {@link HostStart} prepared (already set with ZitiMc.setLanHost). */
+    private void zitimc$bind(Network n) {
         IntegratedServer server = server();
         if (server == null) return;
-        ZitiMc.setLanHost(n);
-        // The port only matters to vanilla's TCP listener, which the mod closes once its own is bound.
-        int port = HttpUtil.getAvailablePort();
+        // No TCP listener opens, so there is no port to probe (the probe's socket raises a firewall prompt).
+        int port = n == Network.INTERNET ? HttpUtil.getAvailablePort() : 0;
         boolean ok = Publish.publish(server, port);
         ZitiMc.LOG.info("Host World: publishing on {} answered {}", n.hostLabel, ok);
         if (!ok) {
-            // A listener this call bound was closed when vanilla refused it (ZitiMc.publishReturned), which also put
+            // A listener this call bound was closed when vanilla refused it (PublishTracker.publishReturned), which also put
             // back what 26.1 leaves marked published. Nothing else is touched: a /publish that won keeps its listener.
             ZitiMc.setLanHost(null);
             Toasts.show(minecraft, Component.literal(n.hostLabel + " hosting failed"),
@@ -312,7 +338,7 @@ public abstract class HostWorldScreen extends Screen {
             g.centeredText(font, Component.literal("Hosting This World"), cx, 20, IdentityPicker.WHITE);
             String share = ZitiMc.zrok2HostedShare();
             if (share != null) {
-                g.centeredText(font, "On zrok as share " + share, cx, 60, IdentityPicker.WHITE);
+                g.centeredText(font, "On zrok as share " + Zrok2Tokens.name(share), cx, 60, IdentityPicker.WHITE);
                 g.centeredText(font, "Friends add a server with Network: zrok and Share Name: " + Zrok2Tokens.name(share),
                     cx, 76, IdentityPicker.YELLOW);
             } else {
@@ -323,7 +349,7 @@ public abstract class HostWorldScreen extends Screen {
             }
             return;
         }
-        zitimc$updateStart();
+        if (zitimc$gate.due(zitimc$startKey())) zitimc$updateStart();
         int dy = zitimc$dy;
         g.centeredText(font, title, cx, 20 + dy, IdentityPicker.WHITE);
         if (zitimc$network == Network.OPENZITI) {

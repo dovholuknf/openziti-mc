@@ -1,11 +1,12 @@
 package org.openziti.minecraft.identity;
 
+import org.openziti.minecraft.ModLog;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
-import org.openziti.minecraft.ZitiMc;
+import org.openziti.minecraft.io.PrivateFiles;
 
 import org.openziti.util.CertsKt;
 
@@ -42,8 +43,11 @@ public final class IdentityFiles {
     private IdentityFiles() {}
 
     public static Path dir() {
-        return Paths.get("config", ZitiMc.MOD_ID);
+        return org.openziti.minecraft.ModPaths.modDir();
     }
+
+    private static final java.security.spec.PSSParameterSpec PSS = new java.security.spec.PSSParameterSpec(
+        "SHA-256", "MGF1", java.security.spec.MGF1ParameterSpec.SHA256, 32, 1);
 
     /** What the player reads when a file is not an enrolled identity. The file's text never goes to the log. */
     public static final String NOT_AN_IDENTITY =
@@ -60,9 +64,18 @@ public final class IdentityFiles {
      * {@code keystore} holds the identity, built from one read of the file. The SDK loads that
      * key store and never reads the file, so it cannot log a file the mod did not check.
      */
-    public record Checked(String problem, KeyStore keystore) {
+    public record Checked(String problem, KeyStore keystore, boolean notAnIdentity) {
         static Checked bad(String problem) {
-            return new Checked(problem, null);
+            return new Checked(problem, null, false);
+        }
+
+        /** The file was read but is not an identity: the screens word it shorter than {@link #problem}. */
+        public static Checked notIdentity() {
+            return new Checked(NOT_AN_IDENTITY, null, true);
+        }
+
+        Checked(String problem, KeyStore keystore) {
+            this(problem, keystore, false);
         }
     }
 
@@ -76,8 +89,8 @@ public final class IdentityFiles {
      * JSON (UTF-8, -16 or -32) with a {@code ztAPI} and an {@code id} whose {@code key},
      * {@code cert} and {@code ca} are PEM, {@code pem:} and PEM, or a {@code file://} reference
      * to PEM, or a PKCS#12 key store with no password. The key and certificates are parsed here,
-     * so a file the SDK would refuse is refused when it is picked. Nothing here logs: parser
-     * messages can quote the file, key and all.
+     * so a file the SDK would refuse is refused when it is picked. A failure logs the exception's class
+     * only: parser messages can quote the file, key and all.
      */
     public static Checked check(Path file) {
         byte[] b;
@@ -90,9 +103,11 @@ public final class IdentityFiles {
         try {
             ks = b == null ? null : isKeyStore(b) ? fromKeyStore(b) : fromJson(b, file);
         } catch (Exception | LinkageError e) {
+            // The class name only: a parser message can quote the file, key and all.
+            ModLog.LOG.warn("{} is not a usable identity ({})", file.getFileName(), e.getClass().getName());
             ks = null;
         }
-        return ks == null ? Checked.bad(NOT_AN_IDENTITY) : new Checked(null, ks);
+        return ks == null ? Checked.notIdentity() : new Checked(null, ks);
     }
 
     /** The file's bytes, or null when it holds more than {@link #MAX_BYTES}, even if it grew while read. */
@@ -104,8 +119,8 @@ public final class IdentityFiles {
     }
 
     private static KeyStore fromJson(byte[] b, Path file) throws Exception {
-        String text = decode(b);
-        JsonObject o = text == null ? null : strictObject(text);
+        String text = IdentityText.decode(b);
+        JsonObject o = text == null ? null : IdentityText.strictObject(text);
         if (o == null) return null;
         String api = string(o, "ztAPI");
         JsonElement idElement = o.get("id");
@@ -143,7 +158,7 @@ public final class IdentityFiles {
      * through Java's PKCS12 key store, which also reads JKS.
      */
     private static boolean isKeyStore(byte[] b) {
-        return (b.length > 0 && b[0] == 0x30) || starts(b, 0xFE, 0xED, 0xFE, 0xED);
+        return (b.length > 0 && b[0] == 0x30) || IdentityText.starts(b, 0xFE, 0xED, 0xFE, 0xED);
     }
 
     /** A PKCS#12 or JKS key store with no password, cut down to its first OpenZiti identity and the certificates. */
@@ -222,16 +237,14 @@ public final class IdentityFiles {
             byte[] data = "openziti-mc key check".getBytes(StandardCharsets.US_ASCII);
             java.security.Signature sign = java.security.Signature.getInstance(alg);
             if (alg.equals("RSASSA-PSS")) {
-                sign.setParameter(new java.security.spec.PSSParameterSpec("SHA-256", "MGF1",
-                    java.security.spec.MGF1ParameterSpec.SHA256, 32, 1));
+                sign.setParameter(PSS);
             }
             sign.initSign(key);
             sign.update(data);
             byte[] sig = sign.sign();
             java.security.Signature verify = java.security.Signature.getInstance(alg);
             if (alg.equals("RSASSA-PSS")) {
-                verify.setParameter(new java.security.spec.PSSParameterSpec("SHA-256", "MGF1",
-                    java.security.spec.MGF1ParameterSpec.SHA256, 32, 1));
+                verify.setParameter(PSS);
             }
             verify.initVerify(cert.getPublicKey());
             verify.update(data);
@@ -285,169 +298,5 @@ public final class IdentityFiles {
         } catch (ClassNotFoundException | LinkageError e) {
             return false;
         }
-    }
-
-    /** One JSON object and nothing after it, parsed strictly; null when the text is anything else. */
-    private static JsonObject strictObject(String text) {
-        try (JsonReader r = new JsonReader(new StringReader(text))) {
-            r.setLenient(false);
-            JsonElement e = new Gson().getAdapter(JsonElement.class).read(r);
-            if (r.peek() != JsonToken.END_DOCUMENT || e == null || !e.isJsonObject()) return null;
-            return e.getAsJsonObject();
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
-    }
-
-    /** The text of JSON in UTF-8, -16 or -32, found by its BOM or by where its first character's zero bytes fall. */
-    static String decode(byte[] b) {
-        int skip = 0;
-        Charset cs;
-        if (starts(b, 0xEF, 0xBB, 0xBF)) {
-            cs = StandardCharsets.UTF_8;
-            skip = 3;
-        } else if (starts(b, 0x00, 0x00, 0xFE, 0xFF)) {
-            cs = Charset.forName("UTF-32BE");
-            skip = 4;
-        } else if (starts(b, 0xFF, 0xFE, 0x00, 0x00)) {
-            cs = Charset.forName("UTF-32LE");
-            skip = 4;
-        } else if (starts(b, 0xFE, 0xFF)) {
-            cs = StandardCharsets.UTF_16BE;
-            skip = 2;
-        } else if (starts(b, 0xFF, 0xFE)) {
-            cs = StandardCharsets.UTF_16LE;
-            skip = 2;
-        } else if (b.length >= 4 && b[0] == 0 && b[1] == 0 && b[2] == 0) {
-            cs = Charset.forName("UTF-32BE");
-        } else if (b.length >= 4 && b[1] == 0 && b[2] == 0 && b[3] == 0) {
-            cs = Charset.forName("UTF-32LE");
-        } else if (b.length >= 2 && b[0] == 0) {
-            cs = StandardCharsets.UTF_16BE;
-        } else if (b.length >= 2 && b[1] == 0) {
-            cs = StandardCharsets.UTF_16LE;
-        } else {
-            cs = StandardCharsets.UTF_8;
-        }
-        try {
-            return cs.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(b, skip, b.length - skip))
-                .toString();
-        } catch (CharacterCodingException e) {
-            return null;
-        }
-    }
-
-    private static boolean starts(byte[] b, int... prefix) {
-        if (b.length < prefix.length) return false;
-        for (int i = 0; i < prefix.length; i++) {
-            if ((b[i] & 0xFF) != prefix[i]) return false;
-        }
-        return true;
-    }
-
-    public static boolean isJwt(Path p) {
-        return p != null && p.getFileName() != null
-            && p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jwt");
-    }
-
-    /** The {@code .json} this mod saves when it enrolls {@code jwt}. May not exist. */
-    public static Path savedFor(Path jwt) {
-        return dir().resolve(jsonName(base(jwt), ""));
-    }
-
-    private static String base(Path jwt) {
-        String name = jwt.getFileName().toString();
-        return name.substring(0, name.length() - ".jwt".length());
-    }
-
-    /** Most file systems allow 255 bytes in a name; a .jwt that long has no room for ".json". */
-    private static final int MAX_NAME_BYTES = 255;
-
-    /** {@code base + suffix + ".json"}, with {@code base} cut short to fit {@link #MAX_NAME_BYTES}. */
-    private static String jsonName(String base, String suffix) {
-        String tail = suffix + ".json";
-        int room = MAX_NAME_BYTES - tail.getBytes(StandardCharsets.UTF_8).length;
-        while (base.getBytes(StandardCharsets.UTF_8).length > room) {
-            base = base.substring(0, base.offsetByCodePoints(base.length(), -1));
-        }
-        return base + tail;
-    }
-
-    /**
-     * Enrolls {@code jwt} and saves the identity. Returns the new {@code .json}. Fails with a
-     * message that says a used token cannot be enrolled again, and names the {@code .json}
-     * this mod saved from it before, if there is one.
-     */
-    public static Path enroll(Path jwt) throws IOException {
-        if (!Files.isRegularFile(jwt)) throw new IOException("Identity file not found: " + jwt);
-        Path out = reserveOutput(jwt);
-        String id;
-        try {
-            id = ZitiEnroll.enroll(Files.readString(jwt, StandardCharsets.UTF_8).trim());
-        } catch (Throwable t) {
-            release(out);
-            Path before = savedFor(jwt);
-            String hint = Files.isRegularFile(before) && before.toFile().length() > 0
-                ? " If this .jwt was enrolled before, choose " + before.toAbsolutePath() + " instead."
-                : " A .jwt works only once: if it was used already, ask for a new one or choose the .json"
-                    + " made from it.";
-            // The SDK's token parser quotes the file in its messages, so neither they nor the
-            // cause reach the log or the player: the exception's class only, and fixed words.
-            ZitiMc.LOG.warn("Enrolling {} failed ({})", jwt, t.getClass().getName());
-            throw new IOException("Could not enroll " + jwt.getFileName() + ": " + reason(t) + "." + hint);
-        }
-        // The identity holds its private key.
-        try {
-            PrivateFiles.write(out, id);
-        } catch (IOException | RuntimeException e) {
-            release(out);
-            throw e;
-        }
-        ZitiMc.LOG.info("Enrolled {} and saved the identity to {}", jwt, out.toAbsolutePath());
-        return out;
-    }
-
-    /**
-     * Claims the {@code .json} this enrollment writes: {@link #savedFor} or, when that exists,
-     * the first free {@code -2}, {@code -3}, ... An identity this mod made before is kept.
-     * Each name is created empty and owner-only in one step, so two enrollments of tokens with
-     * the same name never get the same file, and the one that finishes last cannot replace the
-     * other's identity.
-     */
-    private static Path reserveOutput(Path jwt) throws IOException {
-        Path out = savedFor(jwt);
-        for (int i = 2; ; i++) {
-            try {
-                PrivateFiles.reserve(out);
-                return out;
-            } catch (FileAlreadyExistsException e) {
-                out = dir().resolve(jsonName(base(jwt), "-" + i));
-            }
-        }
-    }
-
-    /** Gives back a claimed name whose enrollment failed. */
-    private static void release(Path out) {
-        try {
-            Files.deleteIfExists(out);
-        } catch (IOException e) {
-            ZitiMc.LOG.warn("Could not remove the empty {}", out, e);
-        }
-    }
-
-    /** Fixed words for why enrollment failed; never the exception's message, which can quote the token. */
-    private static String reason(Throwable t) {
-        for (Throwable c = t; c != null; c = c.getCause()) {
-            if (c instanceof java.net.ConnectException || c instanceof java.net.UnknownHostException
-                    || c instanceof java.net.SocketTimeoutException || c instanceof java.net.http.HttpTimeoutException) {
-                return "the controller could not be reached";
-            }
-            if (c instanceof javax.net.ssl.SSLException) return "the controller's TLS connection failed";
-            if (c == c.getCause()) break;
-        }
-        return "the token is not valid, or the controller refused it";
     }
 }

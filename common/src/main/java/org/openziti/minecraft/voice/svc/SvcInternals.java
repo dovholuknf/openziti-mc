@@ -1,6 +1,6 @@
 package org.openziti.minecraft.voice.svc;
 
-import org.openziti.minecraft.ZitiMc;
+import org.openziti.minecraft.ModLog;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -35,7 +35,7 @@ final class SvcInternals {
                     SvcInternals.class.getClassLoader());
                 server = voicechat.getField("SERVER");
                 serverConfig = voicechat.getField("SERVER_CONFIG");
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 warn(t);
             }
         }
@@ -54,7 +54,7 @@ final class SvcInternals {
         try {
             Object voiceServer = voiceServer();
             return voiceServer == null ? null : call(voiceServer, "getSocket");
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             warn(t);
             return null;
         }
@@ -67,7 +67,7 @@ final class SvcInternals {
             if (voiceServer == null) return false;
             call(voiceServer, "close");
             return true;
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             warn(t);
             return false;
         }
@@ -87,7 +87,7 @@ final class SvcInternals {
                 if (address.equals(call(connection, "getAddress"))) return true;
             }
             return false;
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             warn(t);
             return null;
         }
@@ -102,7 +102,7 @@ final class SvcInternals {
                 Object entry = config.getClass().getField("keepAlive").get(config);
                 Object value = call(entry, "get");
                 if (value instanceof Number n && n.longValue() > 0) keepAlive = n.longValue();
-            } catch (Throwable t) {
+            } catch (Exception | LinkageError t) {
                 warn(t);
             }
         }
@@ -119,7 +119,7 @@ final class SvcInternals {
     private static void warn(Throwable t) {
         if (warned) return;
         warned = true;
-        ZitiMc.LOG.warn("Cannot read Simple Voice Chat's players or keep-alive ({}); voice tunnels use defaults",
+        ModLog.LOG.warn("Cannot read Simple Voice Chat's players or keep-alive ({}); voice tunnels use defaults",
             t.toString());
     }
 }

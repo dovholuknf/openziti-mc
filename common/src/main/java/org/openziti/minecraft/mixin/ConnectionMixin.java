@@ -8,10 +8,13 @@ import io.netty.channel.ChannelPromise;
 import net.minecraft.network.Connection;
 import org.openziti.ZitiAddress;
 import org.openziti.ZitiContext;
+import org.openziti.minecraft.DialRefusedException;
 import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.address.ZitiSocketAddress;
+import org.openziti.minecraft.net.CloseQuiet;
 import org.openziti.minecraft.net.Network;
 import org.openziti.minecraft.net.DialPlan;
+import org.openziti.minecraft.net.DialScope;
 import org.openziti.minecraft.net.ConnectionInfo;
 import org.openziti.minecraft.voice.VoiceAddress;
 import org.openziti.netty.ZitiChannelFactory;
@@ -33,8 +36,8 @@ import java.util.function.Consumer;
  * a {@link ZitiAddress.Dial} when the destination is a {@link ZitiSocketAddress}.
  *
  * <p>Flow: {@link ServerNameResolverMixin} returns a {@code ZitiSocketAddress} for a
- * Ziti service name. {@link Connection#connect} receives it. We tag the call via a
- * thread-local, then redirect the two Netty bootstrap calls that build the channel and
+ * Ziti service name. {@link Connection#connect} receives it. We tag the call in
+ * {@link DialScope}, then redirect the two Netty bootstrap calls that build the channel and
  * initiate the connect.
  *
  * <p>Targets are selected by name so one source fits every version: the Netty calls live in the static
@@ -46,13 +49,6 @@ import java.util.function.Consumer;
 @Mixin(Connection.class)
 public abstract class ConnectionMixin {
 
-    @Unique
-    private static final ThreadLocal<ZitiSocketAddress> ZITIMC$SERVICE = new ThreadLocal<>();
-
-    /** The context this dial uses, leased from the channel factory until the channel closes. */
-    @Unique
-    private static final ThreadLocal<ZitiContext> ZITIMC$CONTEXT = new ThreadLocal<>();
-
     @Inject(
         method = {"connect", "connectToServer"},
         at = @At("HEAD")
@@ -61,19 +57,22 @@ public abstract class ConnectionMixin {
             CallbackInfoReturnable<?> cir,
             @Local(argsOnly = true) InetSocketAddress address) {
         if (address instanceof ZitiSocketAddress zsa) {
-            ZITIMC$SERVICE.set(zsa);
+            // From 1.20.1 connectToServer calls connect, and both are hooked: the inner call is the same dial.
+            if (DialScope.service() == zsa) return;
+            DialScope.begin(zsa);
             ZitiMc.LOG.info("Dialing {} service {}", zsa.getNetwork().hostLabel, zsa.getServiceName());
             // Before the channel factory below captures the context: a new zrok access may replace it.
             try {
+                if (zsa.getRefusal() != null) throw new DialRefusedException(zsa.getRefusal(), zsa.getRefusal());
                 ZitiMc.prepareDial(zsa);
-            } catch (IllegalStateException e) {
+            } catch (DialRefusedException e) {
                 // zrok refused the access, or a ping skipped it: the server list shows the short reason.
-                boolean skipped = ZitiMc.NOT_PINGED.equals(e.getMessage());
-                zitimc$notePing(!skipped && ZitiMc.zrok2Error() != null ? ZitiMc.zrok2Error() : e.getMessage());
+                zitimc$notePing(e.shortReason());
+                DialScope.end();
                 throw e;
             }
         } else {
-            ZITIMC$SERVICE.remove();
+            DialScope.begin(null);
         }
     }
 
@@ -89,13 +88,12 @@ public abstract class ConnectionMixin {
     private static AbstractBootstrap zitimc$swapChannelFactory(
             Bootstrap bootstrap,
             Class channelClass) {
-        ZitiSocketAddress service = ZITIMC$SERVICE.get();
+        ZitiSocketAddress service = DialScope.service();
         if (service == null) {
             return bootstrap.channel(channelClass);
         }
         ZitiContext ctx = ZitiMc.leaseContext(service);
-        ZitiMc.release(ZITIMC$CONTEXT.get());
-        ZITIMC$CONTEXT.set(ctx);
+        ZitiMc.release(DialScope.lease(ctx));
         return bootstrap.channelFactory(new ZitiChannelFactory(ctx));
     }
 
@@ -111,9 +109,8 @@ public abstract class ConnectionMixin {
             Bootstrap bootstrap,
             InetAddress address,
             int port) {
-        ZitiSocketAddress service = ZITIMC$SERVICE.get();
-        ZitiContext ctx = ZITIMC$CONTEXT.get();
-        ZITIMC$CONTEXT.remove();
+        ZitiSocketAddress service = DialScope.service();
+        ZitiContext ctx = DialScope.takeContext();
         try {
             if (service == null || ctx == null) {
                 ZitiMc.release(ctx);
@@ -123,6 +120,7 @@ public abstract class ConnectionMixin {
             try {
                 zitimc$waitForServiceCatalog(ctx, service);
                 connect = bootstrap.connect(new ZitiAddress.Dial(service.getServiceName()));
+                connect.channel().pipeline().addFirst(new CloseQuiet());
                 ConnectionInfo.clientDial(service, connect.channel());
                 // Before Minecraft's channelActive reads it, and again once connected: Simple Voice Chat needs an
                 // InetSocketAddress here, and the mod's voice socket reads the service from it.
@@ -136,7 +134,7 @@ public abstract class ConnectionMixin {
             connect.channel().closeFuture().addListener(f -> ZitiMc.release(ctx));
             return zitimc$plainFailure(connect, DialPlan.pingNotes(), service);
         } finally {
-            ZITIMC$SERVICE.remove();
+            DialScope.begin(null);
         }
     }
 
@@ -204,11 +202,12 @@ public abstract class ConnectionMixin {
     private static void zitimc$waitForServiceCatalog(ZitiContext ctx, ZitiSocketAddress address) {
         String service = address.getServiceName();
         try {
-            Object detail = ctx.getService(service, 30_000L);
+            Object detail = ctx.getService(service, org.openziti.minecraft.Timeouts.DIAL.toMillis());
             if (detail == null) {
-                ZitiMc.LOG.warn("Ziti service '{}' did not appear in the catalog within 30s; dialing anyway", service);
+                ZitiMc.LOG.warn("Ziti service '{}' did not appear in the catalog within {}s; dialing anyway", service,
+                    org.openziti.minecraft.Timeouts.DIAL.toSeconds());
             }
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             ZitiMc.LOG.warn("Ziti service '{}' lookup failed; dialing anyway: {}", service, t.getMessage());
         }
     }

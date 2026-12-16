@@ -1,5 +1,6 @@
 package org.openziti.minecraft.voice.svc;
 
+import org.openziti.minecraft.ModLog;
 import de.maxhenkel.voicechat.api.ClientVoicechatSocket;
 import de.maxhenkel.voicechat.api.RawUdpPacket;
 import org.openziti.ZitiAddress;
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class ZitiVoiceClientSocket implements ClientVoicechatSocket {
 
-    private static final long DIAL_TIMEOUT_SECONDS = 30;
+    private static final long DIAL_TIMEOUT_SECONDS = org.openziti.minecraft.Timeouts.DIAL.toSeconds();
 
     private final ZitiSocketAddress server;
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
@@ -67,12 +68,12 @@ public final class ZitiVoiceClientSocket implements ClientVoicechatSocket {
             in = new DataInputStream(new BufferedInputStream(Channels.newInputStream(ch)));
             out = Channels.newOutputStream(ch);
             if (closed) throw new IOException("closed");
-            ZitiMc.LOG.info("Voice chat tunnel up over {} service '{}'", server.getNetwork().hostLabel,
+            ModLog.LOG.info("Voice chat tunnel up over {} service '{}'", server.getNetwork().hostLabel,
                 server.getServiceName());
             ready.complete(null);
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             if (ch != null) closeChannel(ch);
-            if (!closed) ZitiMc.LOG.warn("Voice chat tunnel to '{}' failed: {}", server.getServiceName(), t.toString());
+            if (!closed) ModLog.LOG.warn("Voice chat tunnel to '{}' failed: {}", server.getServiceName(), t.toString());
             ready.completeExceptionally(t);
         }
     }
@@ -85,7 +86,6 @@ public final class ZitiVoiceClientSocket implements ClientVoicechatSocket {
             throw new IOException("voice chat tunnel not available: " + e.getMessage(), e);
         }
         byte[] data = VoiceTunnel.readFrame(in);
-        VoiceTunnel.CLIENT_FRAMES_IN.incrementAndGet();
         framesIn.incrementAndGet();
         return new ZitiVoiceServerSocket.Packet(data, lastDestination);
     }
@@ -122,12 +122,15 @@ public final class ZitiVoiceClientSocket implements ClientVoicechatSocket {
     private static void closeChannel(AsynchronousSocketChannel ch) {
         try {
             ch.close();
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError ignored) {
             // closing anyway
         }
     }
 
-    /** Datagrams this socket received through its tunnel. */
+    /**
+     * Test hook: datagrams this socket received through its tunnel. Called by reflection from the compat harness
+     * ({@code VoiceProbe}); nothing in the mod calls it.
+     */
     public long framesIn() {
         return framesIn.get();
     }

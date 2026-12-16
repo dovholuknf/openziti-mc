@@ -1,5 +1,10 @@
 package org.openziti.minecraft.identity;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.openziti.Ziti;
 import org.openziti.ZitiContext;
 
@@ -15,8 +20,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Enrolls a one-time token and returns the identity as the standard OpenZiti identity JSON.
@@ -28,9 +31,19 @@ import java.util.regex.Pattern;
  */
 public final class ZitiEnroll {
 
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
     private ZitiEnroll() {}
 
-    public static String enroll(String jwt) throws Exception {
+    public static String enroll(String jwt) throws EnrollException {
+        try {
+            return enrollWithSdk(jwt);
+        } catch (Exception | LinkageError e) {
+            throw new EnrollException("enrollment failed", e);
+        }
+    }
+
+    private static String enrollWithSdk(String jwt) throws Exception {
         Method create;
         try {
             create = Ziti.class.getMethod("createEnrollment", String.class);
@@ -78,14 +91,14 @@ public final class ZitiEnroll {
 
         StringBuilder ca = new StringBuilder();
         for (Certificate c : cas) ca.append(pem("CERTIFICATE", c.getEncoded()));
-        return "{\n"
-            + "  \"ztAPI\": " + quote(ztApi) + ",\n"
-            + "  \"id\": {\n"
-            + "    \"key\": " + quote("pem:" + pem("PRIVATE KEY", key.getEncoded())) + ",\n"
-            + "    \"cert\": " + quote("pem:" + pem("CERTIFICATE", cert.getEncoded())) + ",\n"
-            + "    \"ca\": " + quote("pem:" + ca) + "\n"
-            + "  }\n"
-            + "}\n";
+        JsonObject id = new JsonObject();
+        id.addProperty("key", "pem:" + pem("PRIVATE KEY", key.getEncoded()));
+        id.addProperty("cert", "pem:" + pem("CERTIFICATE", cert.getEncoded()));
+        id.addProperty("ca", "pem:" + ca);
+        JsonObject out = new JsonObject();
+        out.addProperty("ztAPI", ztApi);
+        out.add("id", id);
+        return GSON.toJson(out) + "\n";
     }
 
     private static Key key(KeyStore ks, String alias) throws Exception {
@@ -101,9 +114,16 @@ public final class ZitiEnroll {
         String[] parts = jwt.trim().split("\\.");
         if (parts.length < 2) throw new IllegalArgumentException("not an enrollment token (.jwt)");
         String payload = new String(Base64.getUrlDecoder().decode(pad(parts[1])), StandardCharsets.UTF_8);
-        Matcher m = Pattern.compile("\"iss\"\\s*:\\s*\"([^\"]+)\"").matcher(payload);
-        if (!m.find()) throw new IllegalArgumentException("enrollment token has no controller address (iss)");
-        return m.group(1).replace("\\/", "/");
+        JsonElement iss;
+        try {
+            iss = JsonParser.parseString(payload).getAsJsonObject().get("iss");
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("not an enrollment token (.jwt)", e);
+        }
+        if (iss == null || !iss.isJsonPrimitive()) {
+            throw new IllegalArgumentException("enrollment token has no controller address (iss)");
+        }
+        return iss.getAsString();
     }
 
     private static String pad(String b64) {
@@ -114,9 +134,5 @@ public final class ZitiEnroll {
     private static String pem(String type, byte[] der) {
         String body = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der);
         return "-----BEGIN " + type + "-----\n" + body + "\n-----END " + type + "-----\n";
-    }
-
-    private static String quote(String s) {
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 }

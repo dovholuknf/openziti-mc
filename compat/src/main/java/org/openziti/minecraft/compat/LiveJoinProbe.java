@@ -39,17 +39,14 @@ final class LiveJoinProbe {
      * ZitiMc.setLanHost(ZROK), then IntegratedServer.publishServer(GameType, boolean, int).
      */
     static void hostLan(Minecraft mc, String shareName) throws Exception {
-        Class<?> zitiMc = Class.forName("org.openziti.minecraft.ZitiMc");
-        Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
-        Object chosen = network.getMethod("valueOf", String.class).invoke(null, Serving.network());
-        Object cfg = zitiMc.getMethod("config").invoke(null);
-        cfg.getClass().getField("lanNetwork").set(cfg, network.getField("id").get(chosen));
+        Object chosen = ModApi.network(Serving.network());
+        Object cfg = ModApi.config();
+        ModApi.set(cfg, "lanNetwork", ModApi.networkId(chosen));
         // On OpenZiti the name is the service to bind; on zrok, the reserved share.
-        cfg.getClass().getField("OPENZITI".equals(Serving.network()) ? "serviceName" : "zrok2ShareName")
-            .set(cfg, shareName);
-        cfg.getClass().getField("zrok2ShareOpen").set(cfg, false);
-        cfg.getClass().getField("zrok2AccessGrants").set(cfg, new java.util.ArrayList<String>());
-        zitiMc.getMethod("setLanHost", network).invoke(null, chosen);
+        ModApi.set(cfg, "OPENZITI".equals(Serving.network()) ? "serviceName" : "zrok2ShareName", shareName);
+        ModApi.set(cfg, "zrok2ShareOpen", false);
+        ModApi.set(cfg, "zrok2AccessGrants", new java.util.ArrayList<String>());
+        ModApi.call(ModApi.ZITI_MC, "setLanHost", chosen);
         net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
         // The harness's players are offline dev accounts, which an online-mode host turns away ("Invalid session"),
         // as the dedicated server's online-mode=false does not.
@@ -159,9 +156,7 @@ final class LiveJoinProbe {
 
     static void connect(Minecraft mc, String share) throws Exception {
         ServerData data = serverData(share);
-        Class<?> network = Class.forName("org.openziti.minecraft.net.Network");
-        Object chosen = network.getMethod("valueOf", String.class).invoke(null, Serving.network());
-        data.getClass().getMethod("openziti$setNetwork", network).invoke(data, chosen);
+        ModApi.callOn(data, "openziti$setNetwork", ModApi.network(Serving.network()));
         startConnecting(mc, ServerAddress.parseString(share), data);
     }
 
@@ -219,7 +214,7 @@ final class LiveJoinProbe {
                             if (x instanceof net.minecraft.network.chat.Component t) b.append(" | ").append(t.getString());
                         }
                     }
-                } catch (Throwable ignored) {
+                } catch (Exception | LinkageError ignored) {
                     // best effort
                 }
             }
@@ -251,7 +246,7 @@ final class LiveJoinProbe {
                 return;
             }
             CompatChecks.LOG.warn("compat live-join: no key handler found for F3");
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.LOG.warn("compat live-join: F3 failed: {}", t.toString());
         }
     }
@@ -285,7 +280,7 @@ final class LiveJoinProbe {
                 return;
             }
             CompatChecks.LOG.warn("compat live-join: no Screenshot.grab(File, RenderTarget, Consumer) here");
-        } catch (Throwable t) {
+        } catch (Exception | LinkageError t) {
             CompatChecks.LOG.warn("compat live-join: screenshot failed: {}", t.toString());
         }
     }

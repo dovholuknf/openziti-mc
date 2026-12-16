@@ -11,6 +11,7 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.openziti.minecraft.compat.Gfx;
 import org.openziti.minecraft.ZitiMc;
 import org.openziti.minecraft.identity.IdentityFiles;
+import org.openziti.minecraft.identity.JwtEnrollment;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -37,6 +38,8 @@ public final class IdentityPicker {
     private volatile String path;
     private volatile String busy;
     private volatile String error;
+    /** {@link #error} is the file-is-not-an-identity case, which the status line words shorter. */
+    private volatile boolean notAnIdentity;
     private volatile boolean checking;
     /**
      * Counts picks, on the client thread. A check or enrollment applies its result only if no
@@ -48,7 +51,7 @@ public final class IdentityPicker {
         this.path = initial == null ? "" : initial;
         this.onChange = onChange;
         Path p = this.path.isBlank() ? null : Paths.get(this.path);
-        if (p != null && !IdentityFiles.isJwt(p) && Files.isRegularFile(p)) check(p);
+        if (p != null && !JwtEnrollment.isJwt(p) && Files.isRegularFile(p)) check(p);
     }
 
     /** Reads and checks {@code file} on its own thread, so a big or slow file does not stop the game. */
@@ -57,17 +60,19 @@ public final class IdentityPicker {
         int pick = selection;
         Minecraft mc = Minecraft.getInstance();
         Thread t = new Thread(() -> {
-            String problem;
+            IdentityFiles.Checked checked;
             try {
-                problem = IdentityFiles.problem(file);
-            } catch (Throwable th) {
-                problem = IdentityFiles.NOT_AN_IDENTITY;
+                checked = IdentityFiles.check(file);
+            } catch (Exception th) {
+                ZitiMc.LOG.debug("Checking the identity file failed ({})", th.getClass().getName());
+                checked = IdentityFiles.Checked.notIdentity();
             }
-            String found = problem;
+            IdentityFiles.Checked found = checked;
             mc.execute(() -> {
                 if (pick != selection) return;
                 checking = false;
-                error = found;
+                error = found.problem();
+                notAnIdentity = found.notAnIdentity();
                 onChange.run();
             });
         }, "openziti-identity-check");
@@ -83,7 +88,7 @@ public final class IdentityPicker {
     public boolean ready() {
         if (busy != null || checking || error != null || path.isBlank()) return false;
         Path p = Paths.get(path);
-        return Files.isRegularFile(p) && !IdentityFiles.isJwt(p);
+        return Files.isRegularFile(p) && !JwtEnrollment.isJwt(p);
     }
 
     /** Opens the OS file dialog on its own thread, so the game keeps drawing. */
@@ -101,7 +106,7 @@ public final class IdentityPicker {
                 filters.flip();
                 chosen = TinyFileDialogs.tinyfd_openFileDialog("Choose OpenZiti Identity File", start, filters,
                     "OpenZiti identity (.json, .jwt)", false);
-            } catch (Throwable th) {
+            } catch (Exception | LinkageError th) {
                 ZitiMc.LOG.warn("File dialog failed", th);
             } finally {
                 dialogOpen = false;
@@ -119,8 +124,9 @@ public final class IdentityPicker {
     public void accept(Path file) {
         int pick = ++selection;
         error = null;
+        notAnIdentity = false;
         checking = false;
-        if (!IdentityFiles.isJwt(file)) {
+        if (!JwtEnrollment.isJwt(file)) {
             path = file.toAbsolutePath().toString();
             // Checked now, so a wrong file is refused here and not when joining or hosting.
             if (Files.isRegularFile(file)) check(file);
@@ -136,7 +142,7 @@ public final class IdentityPicker {
             String failed = null;
             try {
                 done = ZitiMc.useIdentityFile(file).toAbsolutePath().toString();
-            } catch (Throwable th) {
+            } catch (Exception th) {
                 // The mod words its own failures; anything else could quote the token.
                 failed = th instanceof java.io.IOException && th.getMessage() != null
                     ? th.getMessage() : "Could not enroll " + file.getFileName() + ".";
@@ -148,6 +154,7 @@ public final class IdentityPicker {
                 busy = null;
                 if (ok != null) path = ok;
                 error = err;
+                notAnIdentity = false;
                 onChange.run();
             });
         }, "openziti-enroll");
@@ -158,32 +165,6 @@ public final class IdentityPicker {
     /** Takes the first dropped file. */
     public void drop(List<Path> paths) {
         if (paths != null && !paths.isEmpty()) accept(paths.get(0));
-    }
-
-    /** Draws the two lines under the "Identity File" label. */
-    public void render(GuiGraphics g, Font font, int x, int y, int width) {
-        if (busy != null) {
-            Gfx.drawString(g, font, busy, x, y, YELLOW);
-            return;
-        }
-        if (error != null) {
-            List<FormattedCharSequence> lines = font.split(Component.literal(error), width);
-            for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                Gfx.drawString(g, font, lines.get(i), x, y + i * 11, RED);
-            }
-            return;
-        }
-        if (path.isBlank()) {
-            Gfx.drawString(g, font, "No file chosen yet", x, y, GRAY);
-            return;
-        }
-        Path p = Paths.get(path).toAbsolutePath();
-        String folder = p.getParent() == null ? "" : p.getParent().toString() + File.separator;
-        Gfx.drawString(g, font, cutLeft(font, folder, width), x, y, GRAY);
-        String name = p.getFileName().toString();
-        boolean found = Files.isRegularFile(p);
-        Gfx.drawString(g, font, cutRight(font, found ? name : name + " (not found)", width), x, y + 11,
-            found ? WHITE : RED);
     }
 
     /** The text of the Choose button: the file's name, or what to do. */
@@ -199,7 +180,7 @@ public final class IdentityPicker {
 
     /** The line under the button: what went wrong, else the drop hint. */
     public Component statusLine(Font font, int width) {
-        if (IdentityFiles.NOT_AN_IDENTITY.equals(error)) {
+        if (notAnIdentity && error != null) {
             // One line: the whole sentence is in the button's tooltip.
             return Ui.colored(Ui.fit(font, "Not an enrolled identity. Choose another file", width), RED);
         }
@@ -226,19 +207,5 @@ public final class IdentityPicker {
         Path p = path.isBlank() ? IdentityFiles.dir().toAbsolutePath() : Paths.get(path).toAbsolutePath().getParent();
         if (p == null || !Files.isDirectory(p)) p = Paths.get("").toAbsolutePath();
         return p.toString() + File.separator;
-    }
-
-    /** Long folders lose their start: {@code ...\.minecraft\config\openziti\}. */
-    static String cutLeft(Font font, String s, int width) {
-        if (font.width(s) <= width) return s;
-        String dots = "...";
-        int keep = s.length();
-        while (keep > 0 && font.width(dots + s.substring(s.length() - keep)) > width) keep--;
-        return dots + s.substring(s.length() - keep);
-    }
-
-    static String cutRight(Font font, String s, int width) {
-        if (font.width(s) <= width) return s;
-        return font.plainSubstrByWidth(s, width - font.width("...")) + "...";
     }
 }

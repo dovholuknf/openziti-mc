@@ -43,9 +43,11 @@ const repoUrl = `https://github.com/${opts.repo}`;
 
 // Every markdown file that becomes a page. Links to any other repo file go to GitHub.
 const pages = [
+  { src: "docs/QUICKSTART.md", out: "quickstart.html", nav: "Easy guide" },
   { src: "docs/INSTALL.md", out: "install.html", nav: "Install" },
   { src: "docs/USAGE.md", out: "usage.html", nav: "Guide" },
   { src: "docs/ZROK2.md", out: "zrok2.html", nav: "zrok" },
+  { src: "docs/COMPARISON.md", out: "compare.html", nav: "Compare" },
   { src: "docs/HOSTING.md", out: "hosting.html", nav: "OpenZiti" },
   { src: "docs/SERVER-GUIDE.md", out: "server-guide.html", nav: "Server" },
   { src: "docs/SETUP.md", out: "setup.html" },
@@ -184,7 +186,7 @@ function render(src) {
   html = html.replace(/<table>/g, '<div class="table-wrap" tabindex="0"><table>').replace(/<\/table>/g, "</table></div>");
   const firstPara = (md.split("\n\n").find((b) => b && !b.startsWith("#") && !b.startsWith(">") && !b.startsWith("|")
     && !b.startsWith("```")) || "").replace(/\s+/g, " ").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "");
-  return { html, title, titleHtml, headings, description: firstPara.slice(0, 200) };
+  return { html, md, title, titleHtml, headings, description: firstPara.slice(0, 200) };
 }
 
 // ---- facts from the build files --------------------------------------------------------------------------------
@@ -343,7 +345,7 @@ function starCards() {
   }).join("");
 }
 
-function pageHtml({ out, title, description, body, bodyClass }) {
+function pageHtml({ out, title, description, body, bodyClass, jsonld = [] }) {
   return fill(template, {
     // The 404 page is served at any missing path, so it needs absolute links to find its styles.
     base: out === "404.html" && opts.baseUrl ? `<base href="${opts.baseUrl}">` : "",
@@ -353,6 +355,8 @@ function pageHtml({ out, title, description, body, bodyClass }) {
     ogImage: opts.baseUrl ? `<meta property="og:image" content="${opts.baseUrl}img/og.jpg">` : "",
     ogUrl: opts.baseUrl ? `<meta property="og:url" content="${opts.baseUrl}${out === "index.html" ? "" : out}">` : "",
     starbar: starbar(),
+    jsonld: jsonld.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`)
+      .join("\n  "),
     nav: nav(out),
     css,
     body,
@@ -390,6 +394,45 @@ function versionRange(vs) {
   return vs.length ? `${vs[0]} to ${vs[vs.length - 1]}` : "";
 }
 
+const PUBLIC_URL = "https://dovholuknf.github.io/openziti-mc/";
+const siteUrl = () => opts.baseUrl || PUBLIC_URL;
+
+function softwareApplication(vs) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "OpenZiti MC",
+    applicationCategory: "GameApplication",
+    operatingSystem: "Windows, macOS, Linux (Minecraft Java Edition with Fabric)",
+    softwareVersion: modVersion(),
+    description: "A Fabric mod that lets you play Minecraft with friends without port forwarding or a public IP, "
+      + `over OpenZiti or zrok. Minecraft Java ${versionRange(vs)}.`,
+    url: siteUrl(),
+    downloadUrl: "https://modrinth.com/mod/openziti-mc",
+    license: "https://www.apache.org/licenses/LICENSE-2.0",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+}
+
+// Each "## Question?" section of a page becomes a FAQPage entry: its first two plain paragraphs are the answer.
+function faqPage(md) {
+  const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
+  const entries = [];
+  for (const sec of md.split(/^## /m).slice(1)) {
+    const [head, ...rest] = sec.split("\n");
+    const q = plain(head);
+    if (!q.endsWith("?")) continue;
+    const paras = rest.join("\n").split(/\n\n+/).map((b) => b.trim())
+      .filter((b) => b && !/^(\||```|#|>|<)/.test(b)).slice(0, 2);
+    if (paras.length) {
+      entries.push({ "@type": "Question", name: q,
+        acceptedAnswer: { "@type": "Answer", text: plain(paras.join(" ")) } });
+    }
+  }
+  return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: entries };
+}
+
 function landing() {
   const vs = mcVersions();
   const gameCards = games().map((g) => `
@@ -415,6 +458,7 @@ function landing() {
       + "Friends join your world by name, and only the people you allow get in.",
     body,
     bodyClass: "home",
+    jsonld: [softwareApplication(vs)],
   });
 }
 
@@ -434,6 +478,8 @@ fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 copyDir(path.join(siteSrc, "img"), path.join(outDir, "img"));
 copyDir(path.join(root, "docs", "img", "videos"), path.join(outDir, "img", "videos"));
+copyDir(path.join(root, "docs", "images"), path.join(outDir, "images"));
+copyDir(path.join(root, "docs", "img"), path.join(outDir, "img")); // quickstart.html's screenshots, at img/quickstart/
 copyDir(path.join(siteSrc, "fonts"), path.join(outDir, "fonts"));
 fs.copyFileSync(path.join(siteSrc, "site.js"), path.join(outDir, "site.js"));
 fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
@@ -455,6 +501,7 @@ for (const page of pages) {
   const r = render(page.src);
   fs.writeFileSync(path.join(outDir, page.out), pageHtml({
     out: page.out, title: r.title, description: r.description, body: docBody(page, r), bodyClass: "doc",
+    jsonld: page.src === "docs/FAQ.md" ? [faqPage(r.md)] : [],
   }));
 }
 fs.writeFileSync(path.join(outDir, "404.html"), pageHtml({
@@ -466,5 +513,30 @@ fs.writeFileSync(path.join(outDir, "404.html"), pageHtml({
     <a href="install.html">install guide</a>.</p></div>`,
   bodyClass: "doc",
 }));
+
+// Search and answer-engine files. The page list is the source, so a new page lands in all three.
+const urls = ["", ...pages.map((p) => p.out)];
+const lastmod = new Date().toISOString().slice(0, 10);
+fs.writeFileSync(path.join(outDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${siteUrl()}${u}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n")}
+</urlset>
+`);
+fs.writeFileSync(path.join(outDir, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl()}sitemap.xml\n`);
+const llmsPages = pages.map((p) => ({ p, title: render(p.src).title }));
+fs.writeFileSync(path.join(outDir, "llms.txt"), `# OpenZiti MC
+
+> A Fabric mod for Minecraft Java Edition. Play with friends without port forwarding or a public IP: the game
+> connects out to an OpenZiti or zrok network, and only the people you allow can join. Version ${modVersion()}.
+
+## Docs
+
+${llmsPages.map(({ p, title }) => `- [${title}](${siteUrl()}${p.out})`).join("\n")}
+
+## Links
+
+- [Modrinth](https://modrinth.com/mod/openziti-mc)
+- [Source](${repoUrl})
+`);
 
 console.log(`Built ${pages.length + 2} pages into ${path.relative(root, outDir) || "."}`);
