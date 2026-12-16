@@ -3,9 +3,40 @@ name: CI
 on:
   push:
     branches: [ main ]
+    # Everything runs CI except docs-only changes. Order matters: a later '!' excludes, a later plain pattern
+    # re-includes. docs/CHANGELOG.md is read by scripts/release-notes.ps1 (via publish.ps1 in the build job).
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!site/**'
+      - '!scripts/build-site.*'
+      - '!scripts/check-mc-versions.sh'
+      - '!scripts/mc-versions-ignore.txt'
+      - '!.github/workflows/pages.yml'
+      - '!.github/workflows/mc-version-watch.yml'
+      - '!.github/dependabot.yml'
+      - 'docs/CHANGELOG.md'
   pull_request:
     branches: [ main ]
+    # Everything runs CI except docs-only changes. Order matters: a later '!' excludes, a later plain pattern
+    # re-includes. docs/CHANGELOG.md is read by scripts/release-notes.ps1 (via publish.ps1 in the build job).
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!site/**'
+      - '!scripts/build-site.*'
+      - '!scripts/check-mc-versions.sh'
+      - '!scripts/mc-versions-ignore.txt'
+      - '!.github/workflows/pages.yml'
+      - '!.github/workflows/mc-version-watch.yml'
+      - '!.github/dependabot.yml'
+      - 'docs/CHANGELOG.md'
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
