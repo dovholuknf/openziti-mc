@@ -264,15 +264,25 @@ const starRepos = [
 // One repo's star count from GitHub, or null when the call fails, times out, or answers with anything unexpected.
 // A failure never fails the build. GITHUB_TOKEN, when set, raises the rate limit; it is sent only to api.github.com.
 async function fetchStars(repo) {
+  const miss = (why) => {
+    console.warn(`warning: star count for ${repo} not fetched (${why})`);
+    return null;
+  };
   try {
     const headers = { Accept: "application/vnd.github+json", "User-Agent": "openziti-mc-site-build" };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     const res = await fetch(`https://api.github.com/repos/${repo}`, { headers, signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return null;
-    const n = (await res.json())?.stargazers_count;
-    return Number.isSafeInteger(n) && n >= 0 ? n : null;
-  } catch {
-    return null;
+    if (!res.ok) return miss(`HTTP ${res.status}`);
+    let body;
+    try {
+      body = await res.json();
+    } catch {
+      return miss("bad JSON body");
+    }
+    const n = body?.stargazers_count;
+    return Number.isSafeInteger(n) && n >= 0 ? n : miss("no valid stargazers_count");
+  } catch (e) {
+    return miss(e?.name === "TimeoutError" ? "timeout" : `${e?.name}: ${e?.cause?.code ?? e?.message}`);
   }
 }
 

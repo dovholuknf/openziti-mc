@@ -60,21 +60,42 @@
     var repo = link.getAttribute("data-repo");
     (starLinks[repo] = starLinks[repo] || []).push(link);
   });
+  // Counts are cached in localStorage for an hour under one key: {t: saved-at ms, c: {repo: count}}. A fresh cache
+  // means no API call. Any storage problem (blocked, full, bad JSON, wrong shape) just means no cache.
+  var CACHE_KEY = "star-counts";
+  var CACHE_MS = 60 * 60 * 1000;
+  var cache = { t: Date.now(), c: {} };
+  var fresh = false;
+  try {
+    var saved = JSON.parse(localStorage.getItem(CACHE_KEY));
+    if (saved && typeof saved.t === "number" && saved.c && typeof saved.c === "object"
+        && Date.now() - saved.t >= 0 && Date.now() - saved.t < CACHE_MS) {
+      cache = saved;
+      fresh = true;
+    }
+  } catch (e) {}
+  var show = function (repo, n) {
+    starLinks[repo].forEach(function (link) {
+      var out = link.querySelector(".count, .star-count");
+      if (!out) {
+        out = document.createElement("span");
+        out.className = "count";
+        link.appendChild(out);
+      }
+      out.textContent = n.toLocaleString("en-US");
+    });
+  };
   Object.keys(starLinks).forEach(function (repo) {
+    var hit = fresh && cache.c[repo];
+    if (typeof hit === "number" && isFinite(hit)) return show(repo, hit);
     if (!window.fetch) return;
     fetch("https://api.github.com/repos/" + repo)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d || typeof d.stargazers_count !== "number") return;
-        starLinks[repo].forEach(function (link) {
-          var out = link.querySelector(".count, .star-count");
-          if (!out) {
-            out = document.createElement("span");
-            out.className = "count";
-            link.appendChild(out);
-          }
-          out.textContent = d.stargazers_count.toLocaleString("en-US");
-        });
+        show(repo, d.stargazers_count);
+        cache.c[repo] = d.stargazers_count;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
       })
       .catch(function () {});
   });
