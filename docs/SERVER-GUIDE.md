@@ -26,7 +26,7 @@ SHARE_NAME='myserver'
 PLAYER='<your Minecraft name>'
 
 # 1. Make the server folder.
-mkdir -p mc-server && cd mc-server
+mkdir -p "$HOME/mc-server" && cd "$HOME/mc-server"
 
 # 2. Download the Fabric server and accept the EULA (the first run stops at it).
 JAR=fabric-server-mc.26.4-loader.0.20.1-launcher.1.1.2.jar
