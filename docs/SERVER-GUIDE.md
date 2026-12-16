@@ -10,6 +10,10 @@ If you only want to host a world from your own game now and then, you do not nee
 
 Copy this block top to bottom. Replace the three values in angle brackets.
 
+> **Versions as of December 2026.** The block pins Fabric, Fabric API, Cloth Config, and OpenZiti MC versions that
+> were current then. Before you copy it, check each one for a newer release for your Minecraft version, and change the
+> file names and URLs to match.
+
 ```sh
 # 1. Make the server folder.
 mkdir mc-server && cd mc-server

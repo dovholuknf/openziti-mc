@@ -322,7 +322,9 @@ h1, h2, h3, h4 {
   position: relative; margin: 16px 0;
   background: #0a0e0c; border: 1px solid var(--line); border-radius: var(--r);
 }
-.code pre { margin: 0; padding: 16px 18px; overflow-x: auto; font: .88rem/1.6 var(--mono); }
+.code pre {
+  margin: 0; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: .88rem/1.6 var(--mono);
+}
 .code pre code { background: none; border: 0; padding: 0; font-size: inherit; color: #d5e6d9; }
 .code-lang {
   display: block; min-height: 32px; padding: 6px 12px; border-bottom: 1px solid var(--line);
@@ -556,4 +558,47 @@ h1, h2, h3, h4 {
   html { scroll-behavior: auto; }
   .btn, .game, .anchor, .bars, .bars::before, .bars::after { transition: none; }
   .btn:hover, .btn:active, .game:hover { transform: none; }
+}
+
+/* Coming-soon banner on the Other games page. */
+.soon {
+  position: relative; margin: 8px 0 36px; padding: 30px 28px 26px;
+  background:
+    radial-gradient(520px 220px at 100% 0%, rgba(155, 92, 255, .20), transparent 70%),
+    radial-gradient(420px 200px at 0% 100%, rgba(255, 77, 122, .14), transparent 70%),
+    var(--panel);
+  border: 2px solid #26342c; border-radius: var(--r); box-shadow: 8px 8px 0 #050806;
+  overflow: hidden;
+}
+.soon::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--amber) 0 14px, #141a16 14px 28px);
+}
+.soon .soon-status {
+  display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 14px;
+  font: 700 .8rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--amber);
+}
+.soon .soon-status::before {
+  content: ""; width: 10px; height: 10px; background: var(--amber);
+  box-shadow: 0 0 0 0 rgba(255, 200, 87, .6); animation: soon-pulse 1.6s steps(8) infinite;
+}
+@keyframes soon-pulse { to { box-shadow: 0 0 0 10px rgba(255, 200, 87, 0); } }
+.soon .soon-title {
+  margin: 0 0 10px; font: 400 clamp(1.8rem, 4vw, 2.6rem)/1.05 var(--display); color: var(--text);
+}
+.soon .soon-title .grad { display: inline-block; }
+.soon .soon-copy { margin: 0 0 22px; color: #c2cec5; max-width: 44em; }
+.soon .soon-games { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.soon .soon-games li {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: 3px 3px 0 #050806; transition: transform .12s steps(2), border-color .12s;
+}
+.soon .soon-games li:hover { transform: translate(-2px, -2px); border-color: var(--violet); }
+.soon .soon-games b { color: var(--text); font-weight: 600; }
+.soon .soon-games code { font: .8rem var(--mono); color: var(--muted); background: none; border: 0; padding: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .soon .soon-status::before { animation: none; }
+  .soon .soon-games li { transition: none; }
 }
