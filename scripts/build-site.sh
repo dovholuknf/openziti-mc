@@ -44,7 +44,7 @@ if [ ! -d "$root/site/node_modules/marked" ] || [ "$root/site/package-lock.json"
   (cd "$root/site" && npm ci --no-audit --no-fund)
 fi
 
-node "$root/scripts/build-site.mjs" "${args[@]}"
+node "$root/scripts/build-site.mjs" ${args[@]+"${args[@]}"}
 
 if [ "$serve" = 1 ]; then
   echo "Serving $out at http://localhost:$port (Ctrl+C to stop)"

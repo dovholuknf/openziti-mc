@@ -13,7 +13,7 @@ Start with three things: what Minecraft says on screen, the status at the top of
 
 | What you see | Why | Fix |
 | --- | --- | --- |
-| "Incompatible mods" when Minecraft starts, or a crash naming OpenZiti MC | The OpenZiti MC jar is for another band of Minecraft versions | Use the jar whose band holds your version ([README.md](../README.md#supported-minecraft-versions)). |
+| "Incompatible mods" when Minecraft starts, or a crash naming OpenZiti MC | The OpenZiti MC jar is for another band of Minecraft versions | Use the jar whose band holds your version ([INSTALL.md](INSTALL.md#by-hand)). |
 | No **Network** button on **Add Server** | The mod did not load | Check that the jar is in `mods` and that you started the Fabric profile. |
 | **Done** stays grey | Something is missing | Hover over **Done**: it says what, such as "Choose an identity file first" or "Enter your zrok account token". |
 | **Nobody is hosting this server right now.** | The name is right and you may join, but the host's world is not open | Ask the host to open the world, then join again. |
