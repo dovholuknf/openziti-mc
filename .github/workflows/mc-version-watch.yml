@@ -9,9 +9,6 @@ on:
     - cron: "17 6 * * *"
   workflow_dispatch:
 
-# Same Node.js 24 opt-in as ci.yml for actions/checkout@v4.
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 permissions:
   contents: read
@@ -21,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # ubuntu-latest ships bash, curl and jq.
       - name: Check Minecraft releases are covered
         shell: bash
-        run: ./scripts/check-mc-versions.sh
+        run: bash scripts/check-mc-versions.sh

@@ -16,13 +16,6 @@ on:
 permissions:
   contents: write   # needed to create GitHub Releases
 
-# Force checkout / cache / setup-java / upload-artifact actions onto Node.js 24.
-# Their published v4 tags still ship Node 20 binaries, which GitHub deprecates
-# starting June 2 2026. Opting in early kills the warning and avoids a forced
-# migration breaking us. Remove this env once the action authors ship v5 (or
-# whichever tag) on Node 24.
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
   enumerate:
@@ -32,7 +25,7 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Compute version from tag
         id: ver
@@ -59,18 +52,18 @@ jobs:
         mc: ${{ fromJson(needs.enumerate.outputs.matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Loom 1.19 needs Gradle to run on Java 25, which the 26.x modules also compile with. Gradle's foojay resolver
       # downloads the JDK 17 and 21 toolchains the older modules compile with on demand.
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
 
       - name: Cache Gradle packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -86,7 +79,7 @@ jobs:
         run: ./gradlew ":mc-${{ matrix.mc }}:build" --no-daemon --configure-on-demand
 
       - name: Upload jar artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openziti-mc-${{ matrix.mc }}
           path: |
@@ -101,10 +94,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download all jar artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
