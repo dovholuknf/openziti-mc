@@ -20,7 +20,7 @@ into a terminal. It sets up the server and starts it.
 > version</span>**, and change the file names and URLs to match.
 
 ```sh
-# 0. Change these three values, then copy this whole block and paste it into a terminal.
+# 0. Change these three values, then paste this whole block into a terminal.
 ZROK_TOKEN='<your zrok account token>'
 SHARE_NAME='myserver'
 PLAYER='<your Minecraft name>'
@@ -28,7 +28,8 @@ PLAYER='<your Minecraft name>'
 # 1. Make the server folder.
 mkdir -p "$HOME/mc-server" && cd "$HOME/mc-server"
 
-# 2. Download the Fabric server and accept the EULA (the first run stops at it).
+# 2. Download the Fabric server and accept the EULA.
+#    The first run stops at the EULA.
 JAR=fabric-server-mc.26.4-loader.0.20.1-launcher.1.1.2.jar
 curl -L -o $JAR https://meta.fabricmc.net/v2/versions/loader/26.4/0.20.1/1.1.2/server/jar
 java -Xmx2G -jar $JAR nogui
@@ -52,9 +53,11 @@ cat > config/openziti.json <<EOF
 }
 EOF
 
-# 5. Start the server and add your player to the whitelist. Wait for: Ziti listener bound on service 'ozmc-<SHARE_NAME>'
-#    Players then use Multiplayer, Add Server, Network zrok, and type your SHARE_NAME as the Share Name.
-#    To shut the server down, type stop and press Enter, then press Enter once more to get your prompt back.
+# 5. Start the server and add your player to the whitelist.
+#    Wait for: Ziti listener bound on service 'ozmc-<SHARE_NAME>'
+#    Players: Multiplayer, Add Server, Network zrok,
+#    then type your SHARE_NAME as the Share Name.
+#    To stop: type stop, press Enter, then press Enter again.
 (echo "whitelist add $PLAYER"; cat) | java -Xmx2G -jar $JAR nogui
 ```
 
