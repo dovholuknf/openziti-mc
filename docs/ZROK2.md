@@ -14,6 +14,10 @@ friends you list can join.
 - A zrok account, for you and for every friend who joins. Sign up at [myzrok.io](https://myzrok.io/).
 - Your zrok enable token (see [Set up](#set-up)).
 
+[![Video: joining a world over zrok](img/videos/video-zrok.jpg)](https://youtu.be/L9mlgkCLNAo)
+
+Join a friend's Minecraft world over zrok, no open ports (OpenZiti MC)
+
 ## Set up
 
 Each computer needs this once, for hosts and for players who join. The game asks for it the first time you pick

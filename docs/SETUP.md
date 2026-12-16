@@ -6,6 +6,10 @@ them. Players and hosts then follow [INSTALL.md](INSTALL.md) and [HOSTING.md](HO
 
 No OpenZiti network and don't want one? Use [zrok](ZROK2.md); zrok does all of this for you.
 
+[![Video: joining a server over OpenZiti](img/videos/video-openziti.jpg)](https://youtu.be/G3fw_0wscF8)
+
+Join a Minecraft server protected by OpenZiti (OpenZiti MC)
+
 ## You need
 
 1. An OpenZiti controller and at least one edge router with the `public` role attribute, reachable from the host and

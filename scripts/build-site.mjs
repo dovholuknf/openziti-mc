@@ -261,6 +261,27 @@ const starRepos = [
     blurb: "This mod: the Network button on Open to LAN and Add Server." },
 ];
 
+// The one list of videos behind the landing page's Videos section. The thumbnails live in docs/img/videos/ and are
+// copied to img/videos/ on the site, where the doc pages that embed them reach them by the same relative path.
+const videos = [
+  { url: "https://youtu.be/vYlTKOqJ4MA", thumb: "video-server.jpg", alt: "Video: hosting a server over zrok",
+    title: "Host a Minecraft server over zrok, no open ports (OpenZiti MC)" },
+  { url: "https://youtu.be/L9mlgkCLNAo", thumb: "video-zrok.jpg", alt: "Video: joining a world over zrok",
+    title: "Join a friend's Minecraft world over zrok, no open ports (OpenZiti MC)" },
+  { url: "https://youtu.be/G3fw_0wscF8", thumb: "video-openziti.jpg", alt: "Video: joining a server over OpenZiti",
+    title: "Join a Minecraft server protected by OpenZiti (OpenZiti MC)" },
+];
+
+// The video cards on the landing page.
+function videoCards() {
+  return videos.map((v) => `
+          <li class="card video-card">
+            <a href="${v.url}" rel="noopener"><img src="img/videos/${v.thumb}" width="1280" height="720"
+              alt="${escapeHtml(v.alt)}" loading="lazy"></a>
+            <p>${escapeHtml(v.title)}</p>
+          </li>`).join("");
+}
+
 // One repo's star count from GitHub, or null when the call fails, times out, or answers with anything unexpected.
 // A failure never fails the build. GITHUB_TOKEN, when set, raises the rate limit; it is sent only to api.github.com.
 async function fetchStars(repo) {
@@ -383,6 +404,7 @@ function landing() {
     mcCount: String(vs.length),
     games: gameCards,
     starCards: starCards(),
+    videoCards: videoCards(),
     version: escapeHtml(modVersion()),
     repoUrl,
   });
@@ -411,6 +433,7 @@ function copyDir(from, to) {
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 copyDir(path.join(siteSrc, "img"), path.join(outDir, "img"));
+copyDir(path.join(root, "docs", "img", "videos"), path.join(outDir, "img", "videos"));
 copyDir(path.join(siteSrc, "fonts"), path.join(outDir, "fonts"));
 fs.copyFileSync(path.join(siteSrc, "site.js"), path.join(outDir, "site.js"));
 fs.writeFileSync(path.join(outDir, ".nojekyll"), "");

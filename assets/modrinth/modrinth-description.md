@@ -60,6 +60,20 @@ type a service name, and host. A dedicated Fabric server works too.
 
 ---
 
+## Videos
+
+<p align="center"><a href="https://youtu.be/vYlTKOqJ4MA"><img
+  src="https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/docs/img/videos/video-server.jpg"
+  alt="Video: hosting a server over zrok" width="60%"></a><br>Host a Minecraft server over zrok, no open ports (OpenZiti MC)</p>
+
+<p align="center"><a href="https://youtu.be/L9mlgkCLNAo"><img
+  src="https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/docs/img/videos/video-zrok.jpg"
+  alt="Video: joining a world over zrok" width="60%"></a><br>Join a friend's Minecraft world over zrok, no open ports (OpenZiti MC)</p>
+
+<p align="center"><a href="https://youtu.be/G3fw_0wscF8"><img
+  src="https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/docs/img/videos/video-openziti.jpg"
+  alt="Video: joining a server over OpenZiti" width="60%"></a><br>Join a Minecraft server protected by OpenZiti (OpenZiti MC)</p>
+
 ## Start in three steps
 
 <p align="center"><img src="https://raw.githubusercontent.com/dovholuknf/openziti-mc/main/assets/modrinth/banners/three-steps.png"
