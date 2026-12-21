@@ -83,15 +83,7 @@ jobs:
       # on the jar itself. No Minecraft, no network. It runs on every release jar this job built.
       - name: Smoke-test relocation on the release jar
         shell: pwsh
-        run: |
-          $jars = @(Get-ChildItem "mc-${{ matrix.mc }}/build/libs" -Filter "openziti-mc-*.mc*.jar" |
-            Where-Object { $_.Name -notmatch '-(dev-shadow|dev|sources)\.jar$' })
-          if ($jars.Count -eq 0) { throw "No release jar under mc-${{ matrix.mc }}/build/libs" }
-          foreach ($jar in $jars) {
-            Write-Host "Smoke test: $($jar.Name)"
-            java -cp $jar.FullName scripts/ShadowKotlinSmoke.java
-            if ($LASTEXITCODE -ne 0) { throw "Relocation smoke test failed on $($jar.Name)" }
-          }
+        run: ./scripts/smoke-release.ps1 -Mc "${{ matrix.mc }}"
 
       - name: Upload jar artifact
         uses: actions/upload-artifact@v7
