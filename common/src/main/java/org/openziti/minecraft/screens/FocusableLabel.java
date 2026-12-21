@@ -15,6 +15,16 @@ public final class FocusableLabel extends StringWidget {
         super(x, y, width, height, message, font);
     }
 
+    /**
+     * Built against 1.20.x-1.21.10, this class otherwise gets a compiler bridge setColor(int) that calls
+     * StringWidget.setColor, which 1.21.11 removed, so the 1.20.5-1.21.11 jar held a call that cannot link there. The
+     * mod never colors this label, so the color is ignored, and every call stays inside this class. No @Override:
+     * 1.21.11 and 26.x have no setColor.
+     */
+    public StringWidget setColor(int color) {
+        return this;
+    }
+
     @Override
     public ComponentPath nextFocusPath(FocusNavigationEvent event) {
         return this.visible && !this.isFocused() ? ComponentPath.leaf(this) : null;

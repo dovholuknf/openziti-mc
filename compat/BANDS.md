@@ -63,7 +63,7 @@ so 26.x takes one jar per minor. All four compile with no reflection.
 | 26.1 | `>=26.1 <26.2` | mc26, mc26-ui-mc, mc26-render-args, mc26-dialog-tinyfd, mc26-f3-lines | (26.1, 26.1.1, 26.1.2 identical for every class used) |
 | 26.2 | `>=26.2 <26.3` | mc26, mc26-ui-gui, mc26-render-args, mc26-dialog-tinyfd, mc26-f3-lines | `Minecraft.screen/setScreen/getToastManager` moved to `mc.gui`; chat is `mc.gui.hud.getChat()`; `ShareToLanScreen` gone; `publishServer(MultiplayerScope,int)` |
 | 26.3 | `>=26.3 <26.4` | mc26, mc26-ui-gui, mc26-render-args, mc26-dialog-sdl, mc26-f3-lines-y | F3 `extractLines` gained an int argument; lwjgl-glfw and lwjgl-tinyfd replaced by lwjgl-sdl (file dialog is `SDL_ShowOpenFileDialog`); `getMainRenderTarget` moved to `GameRenderer` |
-| 26.4 | `>=26.4` | mc26, mc26-ui-gui, mc26-render-g, mc26-dialog-sdl, mc26-f3-groups | F3 has no `extractLines`: it lays out `DebugGroupContents` in two `DebugColumn`s; `PauseScreen.disconnectButton` gone; `extractRenderState(G,int,int,float)` became `extractRenderState(G)`; `AbstractWidget.setVisible`; `CycleButton.Builder` methods moved to `AbstractCycleButton$Builder` |
+| 26.4 | `>=26.4 <=26.4.1` | mc26, mc26-ui-gui, mc26-render-g, mc26-dialog-sdl, mc26-f3-groups | F3 has no `extractLines`: it lays out `DebugGroupContents` in two `DebugColumn`s; `PauseScreen.disconnectButton` gone; `extractRenderState(G,int,int,float)` became `extractRenderState(G)`; `AbstractWidget.setVisible`; `CycleButton.Builder` methods moved to `AbstractCycleButton$Builder` |
 
 A single 26.2-26.4 jar is possible only by picking dialog, render path, CycleButton and widget visibility at runtime
 through reflection, as the <26 band jars do.
@@ -80,6 +80,7 @@ Text drawn with alpha 0 is skipped on 26.x (`GuiGraphicsExtractor.text` checks `
 | 26.2 | 26.2 | PASS | PASS | PASS | not run |
 | 26.3 | 26.3 | PASS | PASS | PASS* | not run |
 | 26.4 | 26.4 | PASS | PASS | PASS | PASS (second client joined) |
+| 26.4.1 | 26.4 | PASS | PASS | not run | not run |
 
 \* The 26.3 client died natively at startup (0xC0000005, once 0xC0000374, no hs_err) while the jar bundled JNA:
 3 of 8 boots with the mod, 0 of 3 without it, 0 of 4 with the mod minus its JNA (warm-up off made no difference).

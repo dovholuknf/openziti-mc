@@ -18,6 +18,8 @@ How-to for every feature: [USAGE.md](USAGE.md).
 
 **Fixed**
 
+- The 26.4 jar now declares Minecraft 26.4 and 26.4.1 and loads on both.
+- The `mc1.20.5-1.21.11` jar no longer crashes the 1.21.11 client on screens with labels.
 - Closing a connection no longer fills the log with exceptions, and a dial cancelled after "no terminators" logs at
   DEBUG.
 - A context that never becomes active is refused and destroyed instead of being cached.
