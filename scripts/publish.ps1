@@ -63,6 +63,12 @@
     Release notes body. Used for both Modrinth and GitHub Release. Default: the version's section of
     docs/CHANGELOG.md (scripts/release-notes.ps1), followed by a SHA-256 table of the jars being uploaded.
 
+.PARAMETER ModrinthApiBase
+    Modrinth API root. Only a local test stub overrides it.
+
+.PARAMETER GitHubApiBase
+    GitHub API root. Only a local test stub overrides it.
+
 .PARAMETER VersionType
     "release", "beta", or "alpha". Modrinth metadata.
 
@@ -94,6 +100,8 @@ param(
     [string]                          $GitHubToken       = "",
     [string]                          $GitHubRepo        = "",
     [string]                          $Changelog         = "",
+    [string]                          $ModrinthApiBase   = "https://api.modrinth.com/v2",
+    [string]                          $GitHubApiBase     = "https://api.github.com",
     [ValidateSet("release","beta","alpha")]
     [string]                          $VersionType       = "release"
 )
@@ -103,6 +111,18 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $repoRoot
+
+# Invoke-RestMethod hands back a JSON array as ONE object when it is empty (`[]` counts as 1 under @()), and as a
+# plain object or an unrolled list otherwise. This returns the items as a flat array: an empty page is 0 items.
+function Get-JsonItems([string]$Uri, [hashtable]$Headers) {
+    $resp = Invoke-RestMethod -Method Get -Uri $Uri -Headers $Headers
+    $items = New-Object System.Collections.ArrayList
+    foreach ($r in @($resp)) {
+        if ($r -is [System.Array]) { foreach ($x in $r) { if ($null -ne $x) { [void]$items.Add($x) } } }
+        elseif ($null -ne $r) { [void]$items.Add($r) }
+    }
+    return ,$items.ToArray()
+}
 
 # -------------------------------------------------------------------------
 # 1. Sanity: requested version must match gradle.properties mod_version.
@@ -235,7 +255,7 @@ if ($ModrinthToken) {
     Write-Host ""
     Write-Host "Resolving Modrinth project '$ModrinthProjectId' ..."
     try {
-        $projectInfo       = Invoke-RestMethod -Method Get -Uri "https://api.modrinth.com/v2/project/$ModrinthProjectId" -Headers $modrinthHeaders
+        $projectInfo       = Invoke-RestMethod -Method Get -Uri "$ModrinthApiBase/project/$ModrinthProjectId" -Headers $modrinthHeaders
         $resolvedProjectId = $projectInfo.id
         Write-Host "  -> ID: $resolvedProjectId (slug: $($projectInfo.slug))"
     } catch {
@@ -246,8 +266,8 @@ if ($ModrinthToken) {
     # A re-run after a partial failure skips the versions already there (Modrinth rejects a duplicate version_number).
     $existingVersions = @{}
     try {
-        $versionList = Invoke-RestMethod -Method Get -Uri "https://api.modrinth.com/v2/project/$resolvedProjectId/version" -Headers $modrinthHeaders
-        foreach ($v in @($versionList)) { if ($v) { $existingVersions[$v.version_number] = $v.id } }
+        $versionList = Get-JsonItems "$ModrinthApiBase/project/$resolvedProjectId/version" $modrinthHeaders
+        foreach ($v in $versionList) { $existingVersions[$v.version_number] = $v.id }
     } catch {
         $errBody = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { "" }
         throw "Failed to list Modrinth versions of '$ModrinthProjectId': $($_.Exception.Message)`n$errBody"
@@ -305,7 +325,7 @@ if ($ModrinthToken) {
         $bodyBytes = $bodyStream.ToArray()
 
         try {
-            $resp = Invoke-RestMethod -Method Post -Uri "https://api.modrinth.com/v2/version" `
+            $resp = Invoke-RestMethod -Method Post -Uri "$ModrinthApiBase/version" `
                 -Headers $modrinthHeaders -ContentType "multipart/form-data; boundary=$boundary" `
                 -Body $bodyBytes
             Write-Host "  -> Modrinth version id: $($resp.id)"
@@ -335,17 +355,19 @@ if ($GitHubToken) {
         "X-GitHub-Api-Version" = "2022-11-28"
         "User-Agent"           = "dovholuknf/openziti-mc publish.ps1"
     }
-    $apiBase = "https://api.github.com/repos/$GitHubRepo"
+    $apiBase = "$GitHubApiBase/repos/$GitHubRepo"
 
     Write-Host ""
     Write-Host "Looking for an existing GitHub Release $tag in $GitHubRepo ..."
     # releases/tags/<tag> does not return drafts, so list them all.
     $release = $null
     try {
+        # Stop on a short or empty page. Paging past the last page is not safe: GitHub answers 422 beyond its page limit.
+        $perPage = 100
         for ($page = 1; -not $release; $page++) {
-            $batch = @(Invoke-RestMethod -Method Get -Uri "$apiBase/releases?per_page=100&page=$page" -Headers $ghHeaders)
-            if ($batch.Count -eq 0) { break }
+            $batch = Get-JsonItems "$apiBase/releases?per_page=$perPage&page=$page" $ghHeaders
             $release = $batch | Where-Object { $_.tag_name -eq $tag } | Select-Object -First 1
+            if ($batch.Count -lt $perPage) { break }
         }
     } catch {
         throw "Listing GitHub Releases failed: $($_.Exception.Message)"
