@@ -295,3 +295,14 @@ if (unobfuscated) {
 if (file("src/shots").exists()) {
     apply from: rootProject.file("gradle/shots.gradle")
 }
+
+// Prints the slf4j-api jar this module's dependencies resolve to, for scripts/smoke-release.ps1. The release jar leaves
+// slf4j out (the game supplies it), so the smoke test puts this jar next to it on the classpath.
+tasks.register("printSlf4jApiJar") {
+    def files = configurations.runtimeClasspath.incoming.artifactView { lenient = true }.files
+    doLast {
+        def jar = files.files.find { it.name.startsWith("slf4j-api-") }
+        if (jar == null) throw new GradleException("No slf4j-api on the runtime classpath of ${project.path}")
+        println "SLF4J_API_JAR=${jar.absolutePath}"
+    }
+}
